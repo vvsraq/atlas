@@ -1,0 +1,8 @@
+dist/
+artifacts/visual-qa/*.png
+artifacts/visual-qa/*.json
+artifacts/visual-qa/references/
+*.xcuserstate
+xcuserdata/
+.env
+node_modules/

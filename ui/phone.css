@@ -1,0 +1,54 @@
+/* The native host and reference screenshots already provide their own device insets. */
+html:not(.native, .capture) .app-shell {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+html:not(.native, .capture) .tab-bar {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+html:not(.native, .capture) #sheet {
+  max-height: min(82dvh, calc(var(--atlas-visible-height, 100dvh) - 24px));
+  margin-bottom: max(12px, env(safe-area-inset-bottom), var(--atlas-keyboard, 0px));
+  overscroll-behavior: contain;
+}
+html.atlas-keyboard:not(.native, .capture) .tab-bar {
+  visibility: hidden;
+}
+html:not(.native, .capture) #feedback {
+  bottom: calc(82px + env(safe-area-inset-bottom) + var(--atlas-keyboard, 0px));
+}
+@media (pointer: coarse) {
+  html:not(.capture) .icon-button,
+  html:not(.capture) .action-button,
+  html:not(.capture) .ref-training-start {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html:not(.capture) .ref-clear:is(.ref-check, .ref-disclosure, .ref-back):not(.ref-training-detail),
+  html:not(.capture) .ref-detail-days button,
+  html:not(.capture) .alfred-page button:is(.alfred-add, .alfred-send, .alfred-mic) {
+    position: relative;
+  }
+  html:not(.capture) .ref-clear:is(.ref-check, .ref-disclosure, .ref-back)::after,
+  html:not(.capture) .ref-detail-days button::after,
+  html:not(.capture) .alfred-page button:is(.alfred-add, .alfred-send, .alfred-mic)::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  html:not(.capture) .ref-detail-days { gap: 14px; }
+  html:not(.capture) .form-grid :is(input:not([type=checkbox]), select, textarea),
+  html:not(.capture) .stack > label input,
+  html:not(.capture) .standard-page select,
+  html:not(.capture) .alfred-input-group input {
+    font-size: 16px;
+    scroll-margin: 16px;
+  }
+  html:not(.capture) .form-grid :is(input:not([type=checkbox]), select, textarea) {
+    min-height: 44px;
+  }
+}
