@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { Training } from './Training'
+import { trainingReturnHref } from './training/reference'
 import { Anatomy } from './Anatomy'
 import { actionHref, anatomyReturnHref } from './anatomy/reference'
 import { muscleLabels, type Muscle } from './exercises/types'
@@ -18,11 +20,11 @@ import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mer
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
-const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy'])
+const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training'])
 const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'')
   const screen=hash.split(/[/?]/)[0]
-  if(screen==='library'||screen==='anatomy')return hash
+  if(screen==='library'||screen==='anatomy'||screen==='training')return hash
   return screen==='home'?'':screen
 }
 const link=(route:string)=>'#/'+route
@@ -54,6 +56,7 @@ export function App() {
   const [screen, section = '', entry = '', ...remainder] = path.split('/')
   const extraPath = remainder.some(Boolean) || (screen === 'library' && Boolean(entry))
   const current = known.has(screen) && !extraPath ? screen : 'missing'
+  const trainingBack = trainingReturnHref(params.get('from'))
   const groupParam = params.get('group') ?? ''
   const anatomyGroup = Object.hasOwn(muscleLabels, groupParam) ? groupParam as Muscle : ''
   const mainRef = useRef<HTMLElement>(null)
@@ -61,13 +64,13 @@ export function App() {
   useEffect(() => {
     const from = previousRoute.current
     previousRoute.current = route
-    if (from !== route && ['anatomy', 'library', 'workouts'].includes(current)) {
+    if (from !== route && ['anatomy', 'library', 'training', 'workouts'].includes(current)) {
       mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
   }, [current, route])
 
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
-  const active=current==='steps'||current==='calories'?'':(current==='library'||current==='anatomy')?'workouts':current
+  const active=current==='steps'||current==='calories'?'':(current==='library'||current==='anatomy'||current==='training')?'workouts':current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
     setModal({kind})
@@ -409,6 +412,7 @@ export function App() {
         <section className="panel list">
           <Row icon="workouts" label="Exercise Library" arrow href="#/library"/>
           <Row icon="activity" label="Anatomy" arrow href="#/anatomy"/>
+          <Row icon="workouts" label="Training" arrow href="#/training"/>
         </section>
         <section className="panel list"><SectionTitle title="Workout History"/>{workoutHistory.length?workoutHistory.map(workout=><Row key={workout.id} icon="workouts" label={workout.name} description={formatDate(workout.day)} end={workout.sets.length+' set'+(workout.sets.length===1?'':'s')} arrow onClick={()=>openWorkout(workout)}/>):<p className="empty">Your saved workouts will appear here.</p>}</section>
       </div>}
@@ -428,8 +432,9 @@ export function App() {
         )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))}/>}
-      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup}/>}
+      {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
+      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack}/>}
+      <Training active={current === 'training'} tab={section} id={entry}/>
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>

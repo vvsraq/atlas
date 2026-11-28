@@ -85,12 +85,14 @@ export const exercisesForGroup = (group: Muscle) =>
 
 const groupSearch = (group: Muscle | '') => group ? '?group=' + group : ''
 export const muscleHref = (id: string, group: Muscle | '' = '') => '#/anatomy/muscles/' + id + groupSearch(group)
-export const actionHref = (id: JointAction) => '#/anatomy/actions/' + id
-export const groupHref = (group: Muscle | '') => '#/anatomy/muscles' + groupSearch(group)
-export function exerciseHref(exercise: Exercise, anatomyOrigin?: string) {
-  const href = '#/library/' + encodeURIComponent(exercise.name)
-  return anatomyOrigin ? href + '?' + new URLSearchParams({ from: anatomyOrigin }) : href
+function withOrigin(href: string, from?: string) {
+  return from ? href + (href.includes('?') ? '&' : '?') + new URLSearchParams({ from }) : href
 }
+
+export const actionHref = (id: JointAction, from?: string) => withOrigin('#/anatomy/actions/' + id, from)
+export const groupHref = (group: Muscle | '', from?: string) => withOrigin('#/anatomy/muscles' + groupSearch(group), from)
+export const exerciseHref = (exercise: Exercise, from?: string) =>
+  withOrigin('#/library/' + encodeURIComponent(exercise.name), from)
 
 export function anatomyReturnHref(from: string | null) {
   if (!from) return undefined

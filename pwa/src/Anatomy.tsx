@@ -7,6 +7,7 @@ import {
   exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction,
   searchActions, searchMuscles,
 } from './anatomy/reference.ts'
+import { splitHref, splitsFocusingOnGroup } from './training/reference'
 import { Icon } from './scene'
 
 const joints = [...new Set(anatomyActions.map(action => action.joint))].sort()
@@ -23,11 +24,13 @@ function ReferenceRow({ href, name, description }: { href: string; name: string;
   )
 }
 
-function Detail({ name, back, children }: { name: string; back: string; children: ReactNode }) {
+function Detail({ name, back, backLabel = 'Back to Anatomy', children }: {
+  name: string; back: string; backLabel?: string; children: ReactNode
+}) {
   return (
     <>
       <div className="detail-title">
-        <a className="back" href={back} aria-label="Back to Anatomy"><Icon name="left" size={25} /></a>
+        <a className="back" href={back} aria-label={backLabel}><Icon name="left" size={25} /></a>
         <h1 tabIndex={-1}>{name}</h1>
       </div>
       <article className="panel library-detail" aria-label={name}>
@@ -40,6 +43,7 @@ function Detail({ name, back, children }: { name: string; back: string; children
 
 function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | '' }) {
   const exercises = exercisesForMuscle(muscle)
+  const relatedSplits = splitsFocusingOnGroup(muscle.group)
   return (
     <Detail name={muscle.name} back={groupHref(group)}>
       <p className="form-note">{muscle.region} · <a className="reference-link" href={groupHref(muscle.group)}>{muscleLabels[muscle.group]}</a></p>
@@ -67,13 +71,26 @@ function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | 
           <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, muscleHref(muscle.id, group))}>{exercise.name}</a></li>
         ))}
       </ul>
+      {relatedSplits.length > 0 && (
+        <>
+          <h2>Splits that focus on {muscleLabels[muscle.group].toLowerCase()}</h2>
+          <ul>
+            {relatedSplits.map(split => (
+              <li key={split.id}><a className="reference-link" href={splitHref(split.id)}>{split.name}</a></li>
+            ))}
+          </ul>
+        </>
+      )}
     </Detail>
   )
 }
 
-function ActionDetail({ action }: { action: NonNullable<ReturnType<typeof actionById>> }) {
+function ActionDetail({ action, trainingBack }: {
+  action: NonNullable<ReturnType<typeof actionById>>
+  trainingBack?: string
+}) {
   return (
-    <Detail name={action.name} back="#/anatomy/actions">
+    <Detail name={action.name} back={trainingBack ?? "#/anatomy/actions"} backLabel={trainingBack ? "Back to Training" : undefined}>
       <p>{action.definition}</p>
       <p><strong>Joint</strong> · {action.joint}</p>
       <p><strong>Plane</strong> · {action.plane}</p>
@@ -96,7 +113,12 @@ function ActionDetail({ action }: { action: NonNullable<ReturnType<typeof action
   )
 }
 
-export function Anatomy({ tab, id, initialGroup }: { tab: string; id: string; initialGroup: Muscle | '' }) {
+export function Anatomy({ tab, id, initialGroup, trainingBack }: {
+  tab: string
+  id: string
+  initialGroup: Muscle | ''
+  trainingBack?: string
+}) {
   const [muscleQuery, setMuscleQuery] = useState('')
   const [actionQuery, setActionQuery] = useState('')
   const [group, setGroup] = useState(initialGroup)
@@ -108,10 +130,10 @@ export function Anatomy({ tab, id, initialGroup }: { tab: string; id: string; in
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} /> : action ? <ActionDetail action={action} /> : (
+      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} /> : action ? <ActionDetail action={action} trainingBack={trainingBack} /> : (
         <>
           <div className="detail-title">
-            <a className="back" href="#/workouts" aria-label="Back to Workouts"><Icon name="left" size={25} /></a>
+            <a className="back" href={trainingBack ?? '#/workouts'} aria-label={trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>
             <h1 tabIndex={-1}>Anatomy</h1>
           </div>
           {(id || (tab && tab !== 'muscles' && tab !== 'actions')) && <p className="form-note" role="status">Anatomy entry unavailable.</p>}

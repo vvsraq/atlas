@@ -363,3 +363,41 @@ main { min-width: 0; }
 .reference-link { color: #c6ccff; text-decoration: underline; text-underline-offset: 3px; }
 
 .exercise-library .back { flex: 0 0 44px; min-height: 44px; }
+
+.library-detail .training-week {
+  list-style: none;
+  padding: 0;
+}
+
+.training-week > li {
+  border-bottom: 1px solid #292431;
+  padding: 0.35rem 0 0.65rem;
+}
+
+.training-week h3 {
+  font-size: 0.95rem;
+  margin: 0.35rem 0;
+}
+
+.training-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.training-table caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.training-table th,
+.training-table td {
+  border-bottom: 1px solid #292431;
+  padding: 0.55rem 0.4rem;
+  vertical-align: top;
+}
+
+.training-table tbody th {
+  font-weight: normal;
+}

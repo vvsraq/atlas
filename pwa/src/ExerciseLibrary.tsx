@@ -9,6 +9,7 @@ import {
 } from './exercises/catalog.ts'
 import { exerciseByName, filterExercises } from './exercises/query.ts'
 import { jointActionLabels, type JointAction } from './jointActions.ts'
+import { splitHref, splitsUsingExercise } from './training/reference'
 import { Icon } from './scene'
 import { actionHref, exerciseHref, groupHref, muscleHref, musclesForExercise } from './anatomy/reference'
 
@@ -25,9 +26,10 @@ function resolveExercise(path: string) {
   }
 }
 
-export function ExerciseLibrary({ exercisePath, anatomyBack }: {
+export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
   exercisePath: string
   anatomyBack?: string
+  trainingBack?: string
 }) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
@@ -41,12 +43,14 @@ export function ExerciseLibrary({ exercisePath, anatomyBack }: {
   const filtered = Boolean(muscle || gear || action || query.trim())
 
   if (selected) {
+    const relatedSplits = splitsUsingExercise(selected.name)
+    const backLabel = trainingBack ? 'Back to Training' : anatomyBack ? 'Back to Anatomy' : 'Back to library'
     const note = categoryNotes[selected.equipment]
     const anatomyMuscles = musclesForExercise(selected)
     return (
       <div className="screen connecting exercise-library">
         <div className="detail-title">
-          <a className="back" href={anatomyBack ?? '#/library'} aria-label={anatomyBack ? 'Back to Anatomy' : 'Back to library'}>
+          <a className="back" href={trainingBack ?? anatomyBack ?? '#/library'} aria-label={backLabel}>
             <Icon name="left" size={25} />
           </a>
           <h1 tabIndex={-1}>{selected.name}</h1>
@@ -84,6 +88,16 @@ export function ExerciseLibrary({ exercisePath, anatomyBack }: {
             <>
               <h2>Also counts as</h2>
               <p>{selected.aliases.join(', ')}</p>
+            </>
+          )}
+          {relatedSplits.length > 0 && (
+            <>
+              <h2>Used in splits</h2>
+              <ul>
+                {relatedSplits.map(split => (
+                  <li key={split.id}><a className="reference-link" href={splitHref(split.id)}>{split.name}</a></li>
+                ))}
+              </ul>
             </>
           )}
           <h2>Source note</h2>
