@@ -3,7 +3,7 @@ import test from 'node:test'
 import { loadState, saveEntry, storageKey, type Workout } from '../src/data.ts'
 import {
   activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey,
-  type DraftWorkout,
+  validateFinishedWorkout, type DraftWorkout,
 } from '../src/session.ts'
 
 const press: Workout = {
@@ -127,5 +127,24 @@ test('saved workout edits preserve remote field changes and removed sets', () =>
   assert.deepEqual(mergeSavedWorkout(press, local, stored), {
     ...stored,
     sets: [{ ...first, reps: 11, weight: 45 }],
+  })
+})
+
+test('finishing rejects incomplete workouts and accepts an explicit zero weight', () => {
+  const set = { ...press.sets[0], weight: 0 }
+  const draft: DraftWorkout = { ...press, name: ' Test name ', sets: [{ ...set, exercise: ' Test press ' }] }
+  const invalid: DraftWorkout[] = [
+    { ...draft, name: ' ' },
+    { ...draft, sets: [] },
+    ...[
+      { exercise: ' ' }, { reps: 0 }, { reps: -1 }, { reps: 1.5 },
+      { weight: null }, { weight: -1 }, { weight: Infinity }, { weight: NaN },
+    ].map(change => ({ ...draft, sets: [{ ...set, ...change }] })),
+  ]
+  for (const workout of invalid) {
+    assert.ok('error' in validateFinishedWorkout(workout))
+  }
+  assert.deepEqual(validateFinishedWorkout(draft), {
+    workout: { ...draft, name: 'Test name', sets: [set] },
   })
 })

@@ -10,7 +10,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, type DraftWorkout, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
@@ -28,7 +28,9 @@ export function App() {
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
   const sessionBase=useRef(loadSessions(localStorage))
   const [route,setRoute]=useState(getRoute)
-  const [day,setDay]=useState(()=>state.demo?demoDay:dateKey())
+  const [today, setToday] = useState(dateKey)
+  const [pickedDay, setPickedDay] = useState<string>()
+  const day = pickedDay ?? (state.demo ? demoDay : today)
   const [modal,setModal]=useState<Modal|undefined>(()=>activeSession(loadSessions(localStorage),loadState(localStorage).demo)?{kind:'session',resumed:true}:undefined)
   const [prompt,setPrompt]=useState('')
   const [chatId,setChatId]=useState('')
@@ -42,7 +44,7 @@ export function App() {
   const totals=mealTotals(meals)
   const log=journal.days[day]??{}
   const current=known.has(route)?route:'missing'
-  const dashboard={day,setDay,totals,goals,log,demo:state.demo}
+  const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
   const active=current==='steps'||current==='calories'?'':current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
@@ -59,7 +61,8 @@ export function App() {
       if(event.key!==storageKey)return
       const updated=loadState(localStorage)
       if(updated.demo!==state.demo){
-        setDay(updated.demo?demoDay:dateKey())
+        setPickedDay(undefined)
+        setToday(dateKey())
         setModal(undefined)
         setChatId('')
         setPrompt('')
@@ -72,6 +75,21 @@ export function App() {
       window.removeEventListener('storage',updateJournal)
     }
   },[state.demo])
+  useEffect(() => {
+    const refreshToday = () => setToday(dateKey())
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshToday()
+    }
+
+    window.addEventListener('focus', refreshToday)
+    window.addEventListener('pageshow', refreshToday)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('focus', refreshToday)
+      window.removeEventListener('pageshow', refreshToday)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
   useEffect(()=>{
     const viewport=window.visualViewport
     if(!viewport)return
@@ -120,7 +138,8 @@ export function App() {
     setNotice('')
     if (!await persist(() => backup, undefined, signal)) return false
 
-    setDay(backup.demo ? demoDay : dateKey())
+    setPickedDay(undefined)
+    setToday(dateKey())
     setChatId('')
     setPrompt('')
     if (!writeSessions(emptySessions())) {
@@ -162,22 +181,42 @@ export function App() {
     }
   }
   function startOrResume() {
-    if(activeSession(sessions,state.demo)){setModal({kind:'session',resumed:true});return}
-    const draft:Workout={
-      id:uid(),day,name:state.demo?'Torso':'',
-      sets:[{id:uid(),exercise:state.demo?'Lat pulldown':'',reps:0,weight:0}],
+    const currentDay = dateKey()
+    setToday(currentDay)
+    if (activeSession(sessions, state.demo)) {
+      setModal({ kind: 'session', resumed: true })
+      return
     }
-    if(writeSession(state.demo,draft))setModal({kind:'session'})
+
+    const draft: DraftWorkout = {
+      id: uid(),
+      day: pickedDay ?? (state.demo ? demoDay : currentDay),
+      name: state.demo ? 'Torso' : '',
+      sets: [{ id: uid(), exercise: state.demo ? 'Lat pulldown' : '', reps: 0, weight: 0 }],
+    }
+    if (writeSession(state.demo, draft)) setModal({ kind: 'session' })
   }
-  async function finishSession(entry:DraftWorkout) {
-    const merged=writeSession(state.demo,entry)
-    if(!merged||merged.sets.some(set=>set.weight===null))return
-    const saved:Workout={
-      id:merged.id,day:merged.day,name:merged.name.trim(),
-      sets:merged.sets.map(set=>({id:set.id,exercise:set.exercise.trim(),reps:set.reps,weight:set.weight??0})),
-    }
-    if(!await saveJournal(latest=>({workouts:saveEntry(latest.workouts,saved)}),'Workout saved'))return
-    writeSession(state.demo,null)
+  async function finishSession(entry: DraftWorkout) {
+    const demo = state.demo
+    const key = demo ? 'sample' : 'personal'
+    const saved = await persist(latest => {
+      const merged = writeSession(demo, entry)
+      if (!merged) return
+      const result = validateFinishedWorkout(merged)
+      if ('error' in result) {
+        setStorageError(result.error)
+        return
+      }
+
+      const journal = latest[key]
+      return {
+        ...latest,
+        [key]: { ...journal, workouts: saveEntry(journal.workouts, result.workout) },
+      }
+    }, 'Workout saved')
+    if (!saved) return
+
+    writeSession(demo, null)
     go('workouts')
   }
   async function editSavedWorkout(base: Workout, entry: Workout) {
@@ -221,7 +260,8 @@ export function App() {
   async function switchMode() {
     const demo=!state.demo
     if(await persist(latest=>({...latest,demo}))){
-      setDay(demo?demoDay:dateKey())
+      setPickedDay(undefined)
+      setToday(dateKey())
       setChatId('')
       setPrompt('')
       close()
@@ -352,7 +392,7 @@ export function App() {
             onOpen={movement => setModal({ kind: 'joint-action', movement })}
           />
         )}
-        <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
+        <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>

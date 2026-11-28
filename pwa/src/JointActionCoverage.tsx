@@ -14,9 +14,9 @@ export function JointActionCoverage({ coverage, onOpen }: {
     <section className="panel list joint-action-coverage" aria-label="Joint Action Coverage">
       <SectionTitle title="Joint Action Coverage" />
       <p className="form-note">{formatDate(week[0])} – {formatDate(week[6])}</p>
+      <p className="form-note">The library tracks typical lifting actions. A set can count toward several movements.</p>
       {movements.length ? (
         <>
-          <p className="form-note">A set can count toward more than one movement.</p>
           {movements.map(([movement, sets]) => (
             <Row
               key={movement}

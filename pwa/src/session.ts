@@ -100,6 +100,28 @@ export function mergeSavedWorkout(base: Workout, local: Workout, stored: Workout
   }
 }
 
+export function validateFinishedWorkout(draft: DraftWorkout): { workout: Workout } | { error: string } {
+  const name = draft.name.trim()
+  if (!name) return { error: 'Enter a workout name.' }
+  if (!draft.sets.length) return { error: 'Add at least one set.' }
+
+  const sets: SetRecord[] = []
+  for (const [index, set] of draft.sets.entries()) {
+    const exercise = set.exercise.trim()
+    const { id, reps, weight } = set
+    const number = index + 1
+    if (!exercise) return { error: `Enter an exercise for set ${number}.` }
+    if (!Number.isSafeInteger(reps) || reps <= 0) {
+      return { error: `Enter a positive whole number of reps for set ${number}.` }
+    }
+    if (weight === null || !Number.isFinite(weight) || weight < 0) {
+      return { error: `Enter a weight of 0 or more for set ${number}.` }
+    }
+    sets.push({ id, exercise, reps, weight })
+  }
+  return { workout: { id: draft.id, day: draft.day, name, sets } }
+}
+
 export function sameDraft(a: DraftWorkout | null, b: DraftWorkout | null) {
   if (!a || !b) return a === b
   if (a.id !== b.id || a.day !== b.day || a.name !== b.name || a.sets.length !== b.sets.length) return false

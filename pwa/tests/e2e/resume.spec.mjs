@@ -186,3 +186,99 @@ test('discarding an in-progress workout leaves history empty after reload', asyn
   expect((await readJson(page, journalKey)).personal.workouts).toEqual([])
   expect((await readJson(page, sessionKey))?.personal ?? null).toBeNull()
 })
+
+test('default dates refresh on foreground and on start while a resumed draft keeps its date', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: 'America/New_York' })
+  try {
+    const tab = await context.newPage()
+    await tab.clock.setFixedTime(new Date('2026-03-08T04:59:00Z'))
+    await openMyJournal(tab)
+    const nav = name => tab.getByRole('navigation').getByRole('link', { name, exact: true })
+    const coverage = tab.getByRole('region', { name: 'Joint Action Coverage' })
+    await nav('Progress').click()
+    await expect(coverage).toContainText('Sun, Mar 1 – Sat, Mar 7')
+
+    await tab.clock.setFixedTime(new Date('2026-03-08T05:01:00Z'))
+    await tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(coverage).toContainText('Sun, Mar 8 – Sat, Mar 14')
+
+    await nav('Home').click()
+    await tab.clock.setFixedTime(new Date('2026-03-15T04:01:00Z'))
+    await button(tab, 'Start Workout').click()
+    await expect(dialog(tab)).toContainText('Sun, Mar 15')
+    expect((await readJson(tab, sessionKey)).personal.day).toBe('2026-03-15')
+    await button(dialog(tab), 'Close').click()
+
+    await tab.clock.setFixedTime(new Date('2026-03-16T04:01:00Z'))
+    await tab.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+    await expect(tab.locator('main')).toContainText('Mon, Mar 16')
+    await button(tab, 'Resume Workout').click()
+    await expect(dialog(tab)).toContainText('Sun, Mar 15')
+    expect((await readJson(tab, sessionKey)).personal.day).toBe('2026-03-15')
+  } finally {
+    await context.close()
+  }
+})
+
+test('an explicitly picked date still applies after midnight and foregrounding', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, timezoneId: 'America/New_York' })
+  try {
+    const page = await context.newPage()
+    await page.clock.setFixedTime(new Date('2026-03-08T04:59:00Z'))
+    await openMyJournal(page)
+    await button(page, 'Sat 7').click()
+    await page.clock.setFixedTime(new Date('2026-03-08T05:01:00Z'))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.locator('main')).toContainText('Sat, Mar 7')
+    await button(page, 'Start Workout').click()
+    await expect(dialog(page)).toContainText('Sat, Mar 7')
+    expect((await readJson(page, sessionKey)).personal.day).toBe('2026-03-07')
+  } finally {
+    await context.close()
+  }
+})
+
+test('Save refuses an incomplete merged draft even if the other tab edits while history is locked', async ({ page, context }) => {
+  await openMyJournal(page)
+  await button(page, 'Start Workout').click()
+  await dialog(page).getByLabel('Workout name').fill('Shared validation session')
+  await fillSet(page, 0, 'Squat', '8', '60')
+
+  const other = await context.newPage()
+  await other.addInitScript(key => window.addEventListener('storage', event => {
+    if (event.key === key) event.stopImmediatePropagation()
+  }, true), sessionKey)
+  await other.goto('./')
+  await expect(dialog(other).locator('fieldset')).toHaveCount(1)
+
+  await page.evaluate(key => new Promise(acquired => {
+    void navigator.locks.request(key, () => new Promise(release => {
+      window.releaseJournalLock = release
+      acquired()
+    }))
+  }), journalKey)
+  await button(dialog(other), 'Save Workout').click()
+  await expect.poll(() => page.evaluate(async key => (
+    (await navigator.locks.query()).pending.some(lock => lock.name === key)
+  ), journalKey)).toBe(true)
+
+  await button(dialog(page), 'Add Set').click()
+  await fieldset(page, 1).getByLabel('Exercise', { exact: true }).fill('Bicep curl')
+  await page.evaluate(() => window.releaseJournalLock())
+
+  await expect(dialog(other).getByRole('alert')).toHaveText('Enter a positive whole number of reps for set 2.')
+  await expect(fieldset(other, 1).getByLabel('Exercise', { exact: true })).toHaveValue('Bicep curl')
+  expect((await readJson(other, journalKey)).personal.workouts).toEqual([])
+  expect((await readJson(other, sessionKey)).personal.sets).toHaveLength(2)
+
+  await fieldset(other, 1).getByLabel('Reps', { exact: true }).fill('10')
+  await fieldset(other, 1).getByLabel('Weight (lb)', { exact: true }).fill('0')
+  await button(dialog(other), 'Save Workout').click()
+  await expect(dialog(other)).toBeHidden()
+  const saved = (await readJson(other, journalKey)).personal.workouts
+  expect(saved).toHaveLength(1)
+  expect(saved[0].sets.map(({ exercise, reps, weight }) => [exercise, reps, weight])).toEqual([
+    ['Squat', 8, 60], ['Bicep curl', 10, 0],
+  ])
+  expect((await readJson(other, sessionKey)).personal).toBeNull()
+})

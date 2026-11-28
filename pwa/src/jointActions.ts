@@ -11,6 +11,7 @@ export const jointActionLabels = {
   shoulderExtension: 'Shoulder extension',
   shoulderAbduction: 'Shoulder abduction',
   shoulderHorizontalAdduction: 'Shoulder horizontal adduction',
+  shoulderHorizontalAbduction: 'Shoulder horizontal abduction',
   scapularRetraction: 'Scapular retraction',
 } as const
 
@@ -25,10 +26,14 @@ type LibraryExercise = {
 export const exerciseLibrary: readonly LibraryExercise[] = [
   { name: 'Bench press', aliases: ['Barbell bench press', 'Dumbbell bench press', 'Flat bench press'], actions: ['shoulderHorizontalAdduction', 'elbowExtension'] },
   { name: 'Push-up', aliases: ['Push up', 'Pushups', 'Push-ups'], actions: ['shoulderHorizontalAdduction', 'elbowExtension'] },
-  { name: 'Overhead press', aliases: ['Shoulder press', 'Dumbbell shoulder press', 'Military press'], actions: ['shoulderAbduction', 'elbowExtension'] },
+  { name: 'Overhead press', aliases: ['Shoulder press', 'Dumbbell shoulder press', 'Military press'], actions: ['elbowExtension'] },
+  { name: 'Elbows-out shoulder press', aliases: ['Shoulder press (elbows out)'], actions: ['shoulderAbduction', 'elbowExtension'] },
   { name: 'Lateral raise', aliases: ['Dumbbell lateral raise', 'Cable lateral raise'], actions: ['shoulderAbduction'] },
   { name: 'Lat pulldown', aliases: ['Lat pull-down', 'Pulldown'], actions: ['shoulderAdduction', 'elbowFlexion'] },
-  { name: 'Seated cable row', aliases: ['Cable row', 'Seated row', 'Dumbbell row', 'Barbell row'], actions: ['shoulderExtension', 'scapularRetraction', 'elbowFlexion'] },
+  { name: 'Row', aliases: ['Cable row', 'Seated row', 'Dumbbell row', 'Barbell row'], actions: ['elbowFlexion'] },
+  { name: 'Seated cable row', aliases: [], actions: ['scapularRetraction', 'elbowFlexion'] },
+  { name: 'Elbows-tucked row', aliases: ['Row (elbows tucked)'], actions: ['shoulderExtension', 'elbowFlexion'] },
+  { name: 'Elbows-out row', aliases: ['Row (elbows out)'], actions: ['shoulderHorizontalAbduction', 'elbowFlexion'] },
   { name: 'Bicep curl', aliases: ['Biceps curl', 'Dumbbell curl', 'Barbell curl'], actions: ['elbowFlexion'] },
   { name: 'Triceps pushdown', aliases: ['Tricep pushdown', 'Triceps pressdown', 'Triceps extension'], actions: ['elbowExtension'] },
   { name: 'Squat', aliases: ['Barbell squat', 'Back squat', 'Front squat', 'Goblet squat'], actions: ['hipExtension', 'kneeExtension'] },

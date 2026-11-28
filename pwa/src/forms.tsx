@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { exerciseLibrary } from './jointActions'
 import { Icon } from './scene'
-import { sameDraft, type DraftSet, type DraftWorkout } from './session'
+import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
@@ -90,13 +90,13 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   }
   return <form onSubmit={event=>{
     event.preventDefault()
-    const current=latest.current
-    const title=current.name.trim()
-    const records=current.sets.map(set=>({...set,exercise:set.exercise.trim()}))
-    const complete=records.filter((set):set is DraftSet&{weight:number}=>set.weight!==null&&Number.isInteger(set.reps)&&set.reps>=1&&set.weight>=0)
-    if(!title||records.some(set=>!set.exercise)){setError('Enter a workout name and an exercise for every set.');return}
-    if(complete.length!==records.length){setError('Enter reps and weight for every set.');return}
-    onSave({id,day:workout?.day??day,name:title,sets:complete.map(set=>({id:set.id,exercise:set.exercise,reps:set.reps,weight:set.weight}))})
+    const result = validateFinishedWorkout({ id, day: workout?.day ?? day, ...latest.current })
+    if ('error' in result) {
+      setError(result.error)
+      return
+    }
+    setError('')
+    onSave(result.workout)
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
     {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}

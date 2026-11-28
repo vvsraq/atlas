@@ -34,6 +34,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   const coverage = page.getByRole('region', { name: 'Joint Action Coverage', exact: true })
   await nav(page, 'Progress').click()
   await expect(coverage).toContainText('Sun, Jan 4 – Sat, Jan 10')
+  await expect(coverage).toContainText('The library tracks typical lifting actions.')
   await expect(coverage).toContainText('No tagged sets in finished workouts this week.')
   await nav(page, 'Workouts').click()
   await button(page, 'Resume Workout').click()

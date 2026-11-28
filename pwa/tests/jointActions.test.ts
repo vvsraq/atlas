@@ -49,3 +49,29 @@ test('known legacy spelling is recognized and unknown names never get guessed ta
   assert.deepEqual(movements.map(([action]) => action), ['elbowFlexion', 'shoulderAdduction'])
   assert.equal(untagged, 1)
 })
+
+test('generic presses and rows use elbow tags, with specific shoulder actions for named variations', () => {
+  const day = '2026-01-07'
+  const { movements } = getJointActionCoverage([
+    workout(
+      day,
+      'Overhead press', 'Dumbbell shoulder press', 'Shoulder press (elbows out)',
+      'Dumbbell row', 'Barbell row', 'Elbows-tucked row', 'Elbows-out row', 'Seated cable row',
+      'Squat', 'RDL',
+    ),
+  ], day)
+  const exercises = new Map(movements.map(([action, sets]) => [action, sets.map(({ set }) => set.exercise)]))
+
+  assert.deepEqual(exercises.get('elbowExtension'), [
+    'Overhead press', 'Dumbbell shoulder press', 'Shoulder press (elbows out)',
+  ])
+  assert.deepEqual(exercises.get('elbowFlexion'), [
+    'Dumbbell row', 'Barbell row', 'Elbows-tucked row', 'Elbows-out row', 'Seated cable row',
+  ])
+  assert.deepEqual(exercises.get('shoulderAbduction'), ['Shoulder press (elbows out)'])
+  assert.deepEqual(exercises.get('shoulderExtension'), ['Elbows-tucked row'])
+  assert.deepEqual(exercises.get('shoulderHorizontalAbduction'), ['Elbows-out row'])
+  assert.deepEqual(exercises.get('scapularRetraction'), ['Seated cable row'])
+  assert.deepEqual(exercises.get('hipExtension'), ['Squat', 'RDL'])
+  assert.deepEqual(exercises.get('kneeExtension'), ['Squat'])
+})
