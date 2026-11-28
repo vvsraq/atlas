@@ -92,9 +92,9 @@ function SplitDetail({ split }: { split: Split }) {
           )
         })}
       </ol>
-      <h2>Weekly muscle frequency</h2>
+      <h2 id="weekly-muscle-frequency">Weekly muscle frequency</h2>
       <p className="form-note">Counts days where each group is a listed focus. Exercises may also work other muscles.</p>
-      <table className="training-table">
+      <table className="training-table" aria-labelledby="weekly-muscle-frequency">
         <thead><tr><th scope="col">Muscle group</th><th scope="col">Days per week</th></tr></thead>
         <tbody>
           {[...weeklyFrequency(split)].sort(([a], [b]) => muscleLabels[a].localeCompare(muscleLabels[b])).map(([group, count]) => {
@@ -170,6 +170,14 @@ export function Training({ active, tab, id }: { active: boolean; tab: string; id
   const showingPrinciples = tab === 'principles'
   const split = tab === 'splits' ? splitById(id) : undefined
   const principle = showingPrinciples ? principleById(id) : undefined
+  if (split || principle) {
+    return (
+      <div className="screen connecting exercise-library">
+        {split ? <SplitDetail split={split} /> : principle && <PrincipleDetail item={principle} />}
+      </div>
+    )
+  }
+
   const label = showingPrinciples ? 'principle' : 'split'
   const rows = showingPrinciples
     ? searchPrinciples(principleQuery).map(item => ({ name: item.name, subtitle: item.summary, href: principleHref(item.id) }))
@@ -177,55 +185,52 @@ export function Training({ active, tab, id }: { active: boolean; tab: string; id
 
   return (
     <div className="screen connecting exercise-library">
-      {split ? <SplitDetail split={split} /> : principle ? <PrincipleDetail item={principle} /> : (
-        <>
-          <BackTitle title="Training" href="#/workouts" label="Back to Workouts" />
-          {(id || (tab && tab !== 'splits' && !showingPrinciples)) && (
-            <p className="form-note" role="status">Training entry unavailable.</p>
-          )}
-          <nav className="reference-tabs" aria-label="Training sections">
-            <a href="#/training/splits" aria-current={!showingPrinciples ? 'page' : undefined}>Splits</a>
-            <a href="#/training/principles" aria-current={showingPrinciples ? 'page' : undefined}>Principles</a>
-          </nav>
-          <div className="library-tools">
-            <label>
-              Search {label}s
-              <input
-                type="search"
-                value={showingPrinciples ? principleQuery : splitQuery}
-                onChange={event => (showingPrinciples ? setPrincipleQuery : setSplitQuery)(event.target.value)}
-                placeholder={showingPrinciples ? 'Name or topic' : 'Name, alias, or muscle'}
-                maxLength={80}
-              />
-            </label>
-            {!showingPrinciples && (
-              <section className="panel library-filters" aria-label="Split filters">
-                <label>
-                  Days per week
-                  <select value={days} onChange={event => setDays(event.target.value)}>
-                    <option value="">Any number of days</option>
-                    {daysOptions.map(count => <option key={count} value={count}>{count} days</option>)}
-                  </select>
-                </label>
-              </section>
-            )}
-          </div>
-          <section className="panel list" aria-label={showingPrinciples ? 'Principle results' : 'Split results'}>
-            <p className="form-note" role="status">{rows.length} {label}{rows.length === 1 ? '' : 's'}</p>
-            {rows.map(({ name, subtitle, href }) => (
-              <a className="row" key={href} href={href}>
-                <i><Icon name="workouts" /></i>
-                <span className="row-content">
-                  <span className="row-label">{name}<small>{subtitle}</small></span>
-                  <Icon name="right" size={15} />
-                </span>
-              </a>
-            ))}
-            {!rows.length && <p className="empty">No {label}s match.</p>}
-          </section>
-          <p className="form-note">{trainingDisclaimer}</p>
-        </>
+      <BackTitle title="Training" href="#/workouts" label="Back to Workouts" />
+      {(id || (tab && tab !== 'splits' && !showingPrinciples)) && (
+        <p className="form-note" role="status">Training entry unavailable.</p>
       )}
+      <nav className="reference-tabs" aria-label="Training sections">
+        <a href="#/training/splits" aria-current={!showingPrinciples ? 'page' : undefined}>Splits</a>
+        <a href="#/training/principles" aria-current={showingPrinciples ? 'page' : undefined}>Principles</a>
+      </nav>
+      <div className="library-tools">
+        <label>
+          Search {label}s
+          <input
+            type="search"
+            value={showingPrinciples ? principleQuery : splitQuery}
+            onChange={event => (showingPrinciples ? setPrincipleQuery : setSplitQuery)(event.target.value)}
+            placeholder={showingPrinciples ? 'Name or topic' : 'Name, alias, or muscle'}
+            maxLength={80}
+          />
+        </label>
+        {!showingPrinciples && (
+          <section className="panel library-filters" aria-label="Split filters">
+            <label>
+              Days per week
+              <select value={days} onChange={event => setDays(event.target.value)}>
+                <option value="">Any number of days</option>
+                {daysOptions.map(count => <option key={count} value={count}>{count} days</option>)}
+              </select>
+            </label>
+          </section>
+        )}
+      </div>
+      <section className="panel list" aria-label={showingPrinciples ? 'Principle results' : 'Split results'}>
+        <p className={rows.length ? 'form-note' : 'empty'} role="status">
+          {rows.length ? rows.length + ' ' + label + (rows.length === 1 ? '' : 's') : 'No ' + label + 's match.'}
+        </p>
+        {rows.map(({ name, subtitle, href }) => (
+          <a className="row" key={href} href={href}>
+            <i><Icon name="workouts" /></i>
+            <span className="row-content">
+              <span className="row-label">{name}<small>{subtitle}</small></span>
+              <Icon name="right" size={15} />
+            </span>
+          </a>
+        ))}
+      </section>
+      <p className="form-note">{trainingDisclaimer}</p>
     </div>
   )
 }

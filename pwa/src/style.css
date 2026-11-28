@@ -369,6 +369,11 @@ main { min-width: 0; }
   padding: 0;
 }
 
+.library-detail li > .reference-link {
+  display: inline-block;
+  min-height: 24px;
+}
+
 .training-week > li {
   border-bottom: 1px solid #292431;
   padding: 0.35rem 0 0.65rem;

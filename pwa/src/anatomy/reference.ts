@@ -3,6 +3,7 @@ import type { Exercise, Muscle } from '../exercises/types.ts'
 import { jointActionLabels, type JointAction } from '../jointActions.ts'
 import { actionReference } from './actions.ts'
 import { muscles, type MuscleEntry, type Region } from './muscles.ts'
+import { trainingReturnHref } from '../training/reference.ts'
 
 export const anatomyDisclaimer = 'Anatomy is for general education. It is not medical advice.'
 
@@ -84,11 +85,12 @@ export const exercisesForGroup = (group: Muscle) =>
   sortedExercises.filter(exercise => hasGroup(exercise, group))
 
 const groupSearch = (group: Muscle | '') => group ? '?group=' + group : ''
-export const muscleHref = (id: string, group: Muscle | '' = '') => '#/anatomy/muscles/' + id + groupSearch(group)
 function withOrigin(href: string, from?: string) {
   return from ? href + (href.includes('?') ? '&' : '?') + new URLSearchParams({ from }) : href
 }
 
+export const muscleHref = (id: string, group: Muscle | '' = '', from?: string) =>
+  withOrigin('#/anatomy/muscles/' + id + groupSearch(group), from)
 export const actionHref = (id: JointAction, from?: string) => withOrigin('#/anatomy/actions/' + id, from)
 export const groupHref = (group: Muscle | '', from?: string) => withOrigin('#/anatomy/muscles' + groupSearch(group), from)
 export const exerciseHref = (exercise: Exercise, from?: string) =>
@@ -100,10 +102,12 @@ export function anatomyReturnHref(from: string | null) {
   const [hash, screen, tab, id, ...extra] = path.split('/')
   if (hash !== '#' || screen !== 'anatomy' || !id || extra.length) return undefined
   const action = tab === 'actions' ? actionById(id) : undefined
-  if (action) return actionHref(action.id)
+  const params = new URLSearchParams(search)
+  const trainingBack = trainingReturnHref(params.get('from'))
+  if (action) return actionHref(action.id, trainingBack)
   if (tab === 'muscles' && muscleById(id)) {
-    const group = new URLSearchParams(search).get('group') ?? ''
-    return muscleHref(id, Object.hasOwn(muscleLabels, group) ? group as Muscle : '')
+    const group = params.get('group') ?? ''
+    return muscleHref(id, Object.hasOwn(muscleLabels, group) ? group as Muscle : '', trainingBack)
   }
   return undefined
 }

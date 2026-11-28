@@ -41,12 +41,16 @@ function Detail({ name, back, backLabel = 'Back to Anatomy', children }: {
   )
 }
 
-function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | '' }) {
+function MuscleDetail({ muscle, group, trainingBack }: {
+  muscle: MuscleEntry
+  group: Muscle | ''
+  trainingBack?: string
+}) {
   const exercises = exercisesForMuscle(muscle)
   const relatedSplits = splitsFocusingOnGroup(muscle.group)
   return (
-    <Detail name={muscle.name} back={groupHref(group)}>
-      <p className="form-note">{muscle.region} · <a className="reference-link" href={groupHref(muscle.group)}>{muscleLabels[muscle.group]}</a></p>
+    <Detail name={muscle.name} back={groupHref(group, trainingBack)}>
+      <p className="form-note">{muscle.region} · <a className="reference-link" href={groupHref(muscle.group, trainingBack)}>{muscleLabels[muscle.group]}</a></p>
       <p>Also called {muscle.aliases.join(', ')}</p>
       <h2>Location</h2>
       <p>{muscle.location}</p>
@@ -58,7 +62,7 @@ function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | 
       {muscle.actions.length > 0 && (
         <ul>
           {muscle.actions.map(action => (
-            <li key={action}><a className="reference-link" href={actionHref(action)}>{jointActionLabels[action]}</a></li>
+            <li key={action}><a className="reference-link" href={actionHref(action, trainingBack)}>{jointActionLabels[action]}</a></li>
           ))}
         </ul>
       )}
@@ -68,7 +72,7 @@ function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | 
       <p className="form-note">These exercises can use this muscle for movement or stability. Its contribution varies with technique.</p>
       <ul>
         {exercises.map(exercise => (
-          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, muscleHref(muscle.id, group))}>{exercise.name}</a></li>
+          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, muscleHref(muscle.id, group, trainingBack))}>{exercise.name}</a></li>
         ))}
       </ul>
       {relatedSplits.length > 0 && (
@@ -90,7 +94,7 @@ function ActionDetail({ action, trainingBack }: {
   trainingBack?: string
 }) {
   return (
-    <Detail name={action.name} back={trainingBack ?? "#/anatomy/actions"} backLabel={trainingBack ? "Back to Training" : undefined}>
+    <Detail name={action.name} back={trainingBack ?? '#/anatomy/actions'} backLabel={trainingBack ? 'Back to Training' : undefined}>
       <p>{action.definition}</p>
       <p><strong>Joint</strong> · {action.joint}</p>
       <p><strong>Plane</strong> · {action.plane}</p>
@@ -99,14 +103,14 @@ function ActionDetail({ action, trainingBack }: {
       <h2>Muscles that contribute</h2>
       <ul>
         {musclesForAction(action.id).map(muscle => (
-          <li key={muscle.id}><a className="reference-link" href={muscleHref(muscle.id)}>{muscle.name}</a></li>
+          <li key={muscle.id}><a className="reference-link" href={muscleHref(muscle.id, '', trainingBack)}>{muscle.name}</a></li>
         ))}
       </ul>
       <h2>Example exercises</h2>
       <p className="form-note">Library exercises tagged for this action may produce it or train the muscles that resist it.</p>
       <ul>
         {exercisesForAction(action.id).map(exercise => (
-          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, actionHref(action.id))}>{exercise.name}</a></li>
+          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, actionHref(action.id, trainingBack))}>{exercise.name}</a></li>
         ))}
       </ul>
     </Detail>
@@ -130,7 +134,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} /> : action ? <ActionDetail action={action} trainingBack={trainingBack} /> : (
+      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail action={action} trainingBack={trainingBack} /> : (
         <>
           <div className="detail-title">
             <a className="back" href={trainingBack ?? '#/workouts'} aria-label={trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>
@@ -189,7 +193,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
                 name: item.name, description: item.joint, href: actionHref(item.id),
               }))
               : searchMuscles(muscleQuery, group, region).map(item => ({
-                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, initialGroup),
+                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, group, trainingBack),
               }))}
             label={showingActions ? 'Joint action results' : 'Muscle results'}
             entryLabel={showingActions ? 'joint action' : 'muscle'}

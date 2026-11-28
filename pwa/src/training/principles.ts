@@ -24,7 +24,8 @@ export const effortScale = [
   { rpe: '9', rir: '1', meaning: 'About one rep left' },
   { rpe: '8', rir: '2', meaning: 'About two reps left' },
   { rpe: '7', rir: '3', meaning: 'About three reps left' },
-  { rpe: '6 or lower', rir: '4 or more', meaning: 'Several reps left, harder to estimate' },
+  { rpe: '5–6', rir: '4–6', meaning: 'Several reps left, harder to estimate' },
+  { rpe: '1–4', rir: 'Varies', meaning: 'Light to very light effort' },
 ] as const
 
 export const principles: readonly Principle[] = [
@@ -40,7 +41,7 @@ export const principles: readonly Principle[] = [
     id: 'volume', name: 'Volume', aliases: ['weekly sets', 'sets per muscle', 'training dose', 'hypertrophy'],
     summary: 'Volume is the amount of work done. One common measure is working sets per muscle group per week.',
     points: [
-      'Adult muscle-growth research has compared fewer than 5, 5–9, and 10 or more weekly sets per muscle. Growth can occur at lower volumes. Higher volumes have often produced more growth on average, with wide variation.',
+      'Adult muscle-growth research has compared fewer than 5, 5–9, and 10 or more weekly sets per muscle. Growth can occur at lower volumes. Higher volumes were associated with more growth on average, though the comparison across those three ranges was inconclusive.',
       'How a study counts multi-joint exercises matters. A press works the chest and also involves the triceps. Warm-up sets are usually counted separately.',
     ],
     apply: 'In a sample week, two sets of leg curls on each of two days add up to four direct hamstring sets. Keep indirect hamstring work visible when comparing layouts.',
@@ -51,10 +52,11 @@ export const principles: readonly Principle[] = [
   {
     id: 'intensity', name: 'Intensity', aliases: ['load', '1RM', 'RPE', 'RIR', 'effort'],
     summary: 'Intensity can describe the weight relative to a one-rep maximum or how hard a set feels.',
-    points: ['A one-rep maximum (1RM) is the most weight someone can lift for one complete rep of a specific exercise. Percentages can be explained with a hypothetical maximum.', 'RPE is rating of perceived exertion. In the lifting scale below, it is anchored to reps in reserve (RIR), an estimate of how many complete reps were left.'],
+    points: ['A one-rep maximum (1RM) is the most weight someone can lift for one complete rep of a specific exercise. Percentages can be explained with a hypothetical maximum.', 'RPE is rating of perceived exertion. In the simplified lifting scale below, it is anchored to reps in reserve (RIR), an estimate of how many complete reps were left.'],
     apply: 'If a hypothetical 1RM is 40 kg, 75% is 30 kg. Someone using that load might finish a set at RPE 8 if they estimate two reps left. The percentage and effort describe different things.',
     mistakes: ['Assuming a load percentage always produces the same number of reps.', 'Treating an RIR estimate as an exact measurement.'],
     related: { principles: ['proximity-to-failure', 'rep-ranges'], splits: ['main-lift-4'], exercises: ['Machine chest press'] },
+    sourceNote: 'Effort scale adapted from Zourdos et al. (2016), PMID 26049792.',
   },
   {
     id: 'proximity-to-failure', name: 'Proximity to failure', aliases: ['failure', 'reps in reserve'],
@@ -71,7 +73,7 @@ export const principles: readonly Principle[] = [
     apply: 'When comparing sets, check the exercise, load and effort alongside the rep count.',
     mistakes: ['Treating one rep range as the only way to build strength or muscle.', 'Ignoring how much practice the exercise requires.'],
     related: { principles: ['intensity', 'proximity-to-failure', 'rest-intervals'], exercises: ['Leg press'] },
-    sourceNote: 'Research example: Morton et al. (2016) compared lighter and heavier sets in trained adults, PMID 27174923.',
+    sourceNote: 'Morton et al. (2016) compared lighter and heavier loads in trained adult men who continued each set until they could no longer complete a rep. PMID 27174923.',
   },
   {
     id: 'rest-intervals', name: 'Rest intervals', aliases: ['breaks between sets', 'rest time'],
