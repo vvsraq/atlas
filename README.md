@@ -31,4 +31,6 @@ The previous app is available under [Classic](https://vvsraq.github.io/atlas/cla
 
 Open the [Pages site](https://vvsraq.github.io/atlas/) in Safari. Choose Share → Add to Home Screen. Enable Open as Web App if shown, tap Add, and launch Atlas.OS from its icon.
 
-Demo data opens first. Start in Demo to try the flows, or select **Demo data → Open My Journal** to log your own entries. Entries are stored on this device in this browser or installed app. Live AI, account sync, cloud backup, and wearable integrations are unavailable. Alfred generates local summaries from the active journal.
+Demo data opens first. Start in Demo to try the flows, or select **Demo data → Open My Journal** to log your own entries. Entries are stored on this device in this browser or installed app. Live AI, account sync, automatic cloud backup, and wearable integrations are unavailable. Alfred generates local summaries from the active journal.
+
+In **Profile → Privacy & Account**, use **Export backup** to save a private JSON copy. **Import backup** shows the journals in the file before you confirm. Restoring replaces both journals, your profile, goals, and settings on that device.

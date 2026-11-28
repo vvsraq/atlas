@@ -289,3 +289,8 @@ main { min-width: 0; }
   :root[data-keyboard=true] .app:has(.composer:focus-within) { padding-bottom:calc(var(--nav) + var(--bottom-safe) + var(--keyboard)); }
   :root[data-keyboard=true] .composer:focus-within { position:sticky; bottom:calc(var(--keyboard) + 7px); z-index:4; }
 }
+
+.journal-backup { display:grid; gap:8px; margin-top:12px; }
+.journal-backup h3,.backup-summary { margin:0; }
+.backup-summary { padding-left:1.25rem; color:var(--muted); font-size:13px; }
+.journal-backup :disabled { opacity:.55; }
