@@ -53,6 +53,7 @@ main { min-width: 0; }
 .training-link strong { font-size: 23px; line-height: 1.19; letter-spacing: -.5px; margin-top: 1px; }
 .training-link small { color: #c2c0c6; font-size: 11.5px; margin-top: 3px; }
 .start { min-height: 33px; border-radius: 11px; display: inline-flex; gap: 7px; align-items: center; justify-content: center; font-size: 12px; font-weight: 650; padding: 0 20px; background: #242426; margin-top: 11px; }
+.start.resume { background: #1c1e2c; color: #e7e9ff; box-shadow: inset 0 0 0 1px #aeb6ff; }
 .training .start { min-width: 144px; }
 .grid { display: grid; gap: 9px; }
 .two { grid-template-columns: repeat(2,minmax(0,1fr)); }

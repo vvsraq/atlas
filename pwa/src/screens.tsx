@@ -3,16 +3,18 @@ import { demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLo
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
-type HomeProps = Dashboard & {name:string; workoutDone:boolean; go:(route:string)=>void; action:(key:string)=>void}
+type HomeProps = Dashboard & {name:string; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
 const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
 const ratio = (value:number, goal:number, unit='') => fmt(value)+(goal?' / '+fmt(goal):'')+(unit?' '+unit:'')
-export function Home({day,setDay,totals,goals,log,demo,name,workoutDone,go,action}:HomeProps) {
+export function Home({day,setDay,totals,goals,log,demo,name,workoutDone,session,go,action}:HomeProps) {
+  const sessionName=session?.name.trim()||'Workout'
+  const sessionDetail=session?.logged?session.logged+' set'+(session.logged===1?'':'s')+' logged':'No sets logged yet'
   return <div className="home screen">
     <div className="screen-heading"><p>{formatDate(day)}</p><h1>Good morning{name?', '+name:''}.</h1></div>
     <Calendar day={day} change={setDay}/>
     <section className="panel training">
-      <button className="training-link" type="button" onClick={()=>go('workouts')}><span>{demo && day===demoDay?'Today’s Training':'Training'}</span><Icon name="right" size={19}/><strong>{demo && day===demoDay?'Torso':'Workout'}</strong><small>{demo && day===demoDay?'Back • Shoulders • Chest':'Log a training session'}</small></button>
-      <button className="start" type="button" onClick={()=>action('workout')}><Icon name="play" size={15}/>Start Workout</button>
+      <button className="training-link" type="button" onClick={()=>go('workouts')}><span>{session?'In progress':demo && day===demoDay?'Today’s Training':'Training'}</span><Icon name="right" size={19}/><strong>{session?sessionName:demo && day===demoDay?'Torso':'Workout'}</strong><small>{session?sessionDetail:demo && day===demoDay?'Back • Shoulders • Chest':'Log a training session'}</small></button>
+      <button className={session?'start resume':'start'} type="button" onClick={()=>action('workout')}><Icon name="play" size={15}/>{session?'Resume Workout':'Start Workout'}</button>
     </section>
     <div className="grid two">
       <Metric name="Steps" icon="steps" value={log.steps??0} target={goals.steps} onClick={()=>go('steps')} large/>
