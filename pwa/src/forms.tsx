@@ -44,28 +44,53 @@ export function MealForm({day,meal,onSave}:{day:string;meal?:Meal;onSave:(meal:M
 }
 
 const defaultSet=(exercise=''):SetRecord=>({id:uid(),exercise,reps:0,weight:0})
-export function WorkoutForm({day,workout,demo,onSave}:{day:string;workout?:Workout;demo:boolean;onSave:(workout:Workout)=>void}) {
+const amount=(value:string)=>{
+  if(value.trim()==='')return 0
+  const parsed=Number(value)
+  return Number.isFinite(parsed)&&parsed>=0?parsed:0
+}
+export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
+  day:string;workout?:Workout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:Workout)=>void;onDiscard?:()=>void
+}) {
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
   const [error,setError]=useState('')
   const [id]=useState(()=>workout?.id??uid())
+  const latest=useRef({name,sets})
+  const publish=(nextName:string,nextSets:SetRecord[])=>{
+    latest.current={name:nextName,sets:nextSets}
+    setName(nextName)
+    setSets(nextSets)
+    onDraft?.({id,day:workout?.day??day,name:nextName,sets:nextSets})
+  }
+  const changeSet=(setId:string,patch:Partial<SetRecord>)=>{
+    const current=latest.current
+    publish(current.name,current.sets.map(item=>item.id===setId?{...item,...patch}:item))
+  }
   return <form onSubmit={event=>{
-    const values=submit(event)
-    const title=stringValue(values,'name')
-    const records=sets.map(set=>({...set,exercise:stringValue(values,set.id+'-exercise'),reps:Number(values.get(set.id+'-reps')),weight:Number(values.get(set.id+'-weight'))}))
+    event.preventDefault()
+    const current=latest.current
+    const title=current.name.trim()
+    const records=current.sets.map(set=>({...set,exercise:set.exercise.trim()}))
     if(!title||records.some(set=>!set.exercise)){setError('Enter a workout name and an exercise for every set.');return}
+    if(records.some(set=>!Number.isInteger(set.reps)||set.reps<1||!Number.isFinite(set.weight)||set.weight<0)){setError('Enter reps and weight for every set.');return}
     onSave({id,day:workout?.day??day,name:title,sets:records})
   }}>
-    <label>Workout name<input name="name" value={name} onChange={event=>setName(event.target.value)} maxLength={100} required/></label>
+    <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
+    {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}
     {sets.map((set,index)=><fieldset key={set.id}>
       <legend>Set {index+1}</legend>
-      <label>Exercise<input name={set.id+'-exercise'} defaultValue={set.exercise} maxLength={100} required/></label>
-      <div className="form-grid"><label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} required/></label><label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight} required/></label></div>
-      {sets.length>1 && <button type="button" className="text-button" onClick={()=>setSets(current=>current.filter(item=>item.id!==set.id))}>Remove set {index+1}</button>}
+      <label>Exercise<input name={set.id+'-exercise'} defaultValue={set.exercise} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
+      <div className="form-grid">
+        <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
+        <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight} onChange={event=>changeSet(set.id,{weight:amount(event.target.value)})} required/></label>
+      </div>
+      {sets.length>1 && <button type="button" className="text-button" onClick={()=>publish(latest.current.name,latest.current.sets.filter(item=>item.id!==set.id))}>Remove set {index+1}</button>}
     </fieldset>)}
-    <button type="button" className="secondary" onClick={()=>setSets(current=>[...current,defaultSet()])}><Icon name="plus" size={17}/>Add Set</button>
+    <button type="button" className="secondary" onClick={()=>publish(latest.current.name,[...latest.current.sets,defaultSet()])}><Icon name="plus" size={17}/>Add Set</button>
     {error&&<p className="error" role="alert">{error}</p>}
     <button type="submit" className="primary">Save Workout</button>
+    {onDiscard&&<button type="button" className="secondary danger" onClick={onDiscard}>Discard Workout</button>}
   </form>
 }
 
@@ -95,6 +120,6 @@ export function LogForm({kind,value,onSave,onClear}:{kind:'steps'|'sleep'|'water
   </form>
 }
 
-export function Confirm({text,onConfirm,cancel}:{text:string;onConfirm:()=>void;cancel:()=>void}) {
-  return <div className="confirm"><p>{text}</p><button className="secondary" onClick={cancel}>Cancel</button><button className="primary danger" onClick={onConfirm}>Delete</button></div>
+export function Confirm({text,onConfirm,cancel,confirmLabel='Delete'}:{text:string;onConfirm:()=>void;cancel:()=>void;confirmLabel?:string}) {
+  return <div className="confirm"><p>{text}</p><button className="secondary" onClick={cancel}>Cancel</button><button className="primary danger" onClick={onConfirm}>{confirmLabel}</button></div>
 }
