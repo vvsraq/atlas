@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
+import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
 import { JournalBackup } from './JournalBackup'
 import {
   dateKey, demoDay, demoGoals, demoProfile, formatDate, formatNumber as fmt, loadState, mealTotals,
@@ -8,7 +10,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey, type DraftWorkout, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
@@ -19,14 +21,16 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
+type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
   const sessionBase=useRef(loadSessions(localStorage))
   const [route,setRoute]=useState(getRoute)
-  const [day,setDay]=useState(()=>state.demo?demoDay:dateKey())
+  const [today, setToday] = useState(dateKey)
+  const [pickedDay, setPickedDay] = useState<string>()
+  const day = pickedDay ?? (state.demo ? demoDay : today)
   const [modal,setModal]=useState<Modal|undefined>(()=>activeSession(loadSessions(localStorage),loadState(localStorage).demo)?{kind:'session',resumed:true}:undefined)
   const [prompt,setPrompt]=useState('')
   const [chatId,setChatId]=useState('')
@@ -40,7 +44,7 @@ export function App() {
   const totals=mealTotals(meals)
   const log=journal.days[day]??{}
   const current=known.has(route)?route:'missing'
-  const dashboard={day,setDay,totals,goals,log,demo:state.demo}
+  const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
   const active=current==='steps'||current==='calories'?'':current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
@@ -57,7 +61,8 @@ export function App() {
       if(event.key!==storageKey)return
       const updated=loadState(localStorage)
       if(updated.demo!==state.demo){
-        setDay(updated.demo?demoDay:dateKey())
+        setPickedDay(undefined)
+        setToday(dateKey())
         setModal(undefined)
         setChatId('')
         setPrompt('')
@@ -70,6 +75,21 @@ export function App() {
       window.removeEventListener('storage',updateJournal)
     }
   },[state.demo])
+  useEffect(() => {
+    const refreshToday = () => setToday(dateKey())
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') refreshToday()
+    }
+
+    window.addEventListener('focus', refreshToday)
+    window.addEventListener('pageshow', refreshToday)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('focus', refreshToday)
+      window.removeEventListener('pageshow', refreshToday)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
   useEffect(()=>{
     const viewport=window.visualViewport
     if(!viewport)return
@@ -96,10 +116,11 @@ export function App() {
     if(next==='alfred')setChatId('')
     if(getRoute()!==next)window.location.hash=link(next)
   }
-  async function persist(edit:(latest:State)=>State,message?:string,signal?:AbortSignal) {
+  async function persist(edit:(latest:State)=>State|undefined,message?:string,signal?:AbortSignal) {
     const update=()=>{
       if(signal?.aborted)return false
       const next=edit(loadState(localStorage))
+      if(!next)return false
       localStorage.setItem(storageKey,JSON.stringify(next))
       setState(next)
       setStorageError('')
@@ -113,12 +134,20 @@ export function App() {
       return false
     }
   }
-  async function restoreBackup(backup:State,signal:AbortSignal) {
-    if(!await persist(()=>backup,'Backup restored',signal))return false
-    writeSessions(emptySessions())
-    setDay(backup.demo?demoDay:dateKey())
+  async function restoreBackup(backup: State, signal: AbortSignal) {
+    setNotice('')
+    if (!await persist(() => backup, undefined, signal)) return false
+
+    setPickedDay(undefined)
+    setToday(dateKey())
     setChatId('')
     setPrompt('')
+    if (!writeSessions(emptySessions())) {
+      setStorageError('The journal was restored. Atlas.OS could not clear workouts in progress. Free some storage and retry.')
+      return false
+    }
+
+    setNotice('Backup restored')
     close()
     return true
   }
@@ -152,23 +181,66 @@ export function App() {
     }
   }
   function startOrResume() {
-    if(activeSession(sessions,state.demo)){setModal({kind:'session',resumed:true});return}
-    const draft:Workout={
-      id:uid(),day,name:state.demo?'Torso':'',
-      sets:[{id:uid(),exercise:state.demo?'Lat pulldown':'',reps:0,weight:0}],
+    const currentDay = dateKey()
+    setToday(currentDay)
+    if (activeSession(sessions, state.demo)) {
+      setModal({ kind: 'session', resumed: true })
+      return
     }
-    if(writeSession(state.demo,draft))setModal({kind:'session'})
+
+    const draft: DraftWorkout = {
+      id: uid(),
+      day: pickedDay ?? (state.demo ? demoDay : currentDay),
+      name: state.demo ? 'Torso' : '',
+      sets: [{ id: uid(), exercise: state.demo ? 'Lat pulldown' : '', reps: 0, weight: 0 }],
+    }
+    if (writeSession(state.demo, draft)) setModal({ kind: 'session' })
   }
-  async function finishSession(entry:DraftWorkout) {
-    const merged=writeSession(state.demo,entry)
-    if(!merged||merged.sets.some(set=>set.weight===null))return
-    const saved:Workout={
-      id:merged.id,day:merged.day,name:merged.name.trim(),
-      sets:merged.sets.map(set=>({id:set.id,exercise:set.exercise.trim(),reps:set.reps,weight:set.weight??0})),
-    }
-    if(!await saveJournal(latest=>({workouts:saveEntry(latest.workouts,saved)}),'Workout saved'))return
-    writeSession(state.demo,null)
+  async function finishSession(entry: DraftWorkout) {
+    const demo = state.demo
+    const key = demo ? 'sample' : 'personal'
+    const saved = await persist(latest => {
+      const merged = writeSession(demo, entry)
+      if (!merged) return
+      const result = validateFinishedWorkout(merged)
+      if ('error' in result) {
+        setStorageError(result.error)
+        return
+      }
+
+      const journal = latest[key]
+      return {
+        ...latest,
+        [key]: { ...journal, workouts: saveEntry(journal.workouts, result.workout) },
+      }
+    }, 'Workout saved')
+    if (!saved) return
+
+    writeSession(demo, null)
     go('workouts')
+  }
+  async function editSavedWorkout(base: Workout, entry: Workout) {
+    const key = state.demo ? 'sample' : 'personal'
+    const saved = await persist(latest => {
+      const journal = latest[key]
+      const stored = journal.workouts.find(item => item.id === base.id)
+      if (!stored) {
+        setStorageError('This workout was removed in another tab.')
+        return
+      }
+
+      const merged = mergeSavedWorkout(base, entry, stored)
+      if (!merged.sets.length) {
+        setStorageError('The combined edits would leave this workout without any sets. Reopen it and try again.')
+        return
+      }
+
+      return {
+        ...latest,
+        [key]: { ...journal, workouts: saveEntry(journal.workouts, merged) },
+      }
+    }, 'Workout saved')
+    if (saved) go('workouts')
   }
   function saveJournal(change:(latest:Journal)=>Partial<Journal>,message?:string) {
     const key=state.demo?'sample':'personal'
@@ -188,7 +260,8 @@ export function App() {
   async function switchMode() {
     const demo=!state.demo
     if(await persist(latest=>({...latest,demo}))){
-      setDay(demo?demoDay:dateKey())
+      setPickedDay(undefined)
+      setToday(dateKey())
       setChatId('')
       setPrompt('')
       close()
@@ -226,6 +299,7 @@ export function App() {
   const openMeal=(meal:Meal)=>setModal({kind:'meal-detail',meal})
   const openWorkout=(workout:Workout)=>setModal({kind:'workout-detail',workout})
   const workoutHistory=[...journal.workouts].reverse().sort((a,b)=>b.day.localeCompare(a.day))
+  const coverage = current === 'progress' ? getJointActionCoverage(workoutHistory, day) : undefined
   const openSession=activeSession(sessions,state.demo)
   const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).length}:null
 
@@ -246,7 +320,25 @@ export function App() {
         return {title:modal.resumed?'Resume Workout':'Start Workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} workout={draft} onDraft={next=>{writeSession(state.demo,next)}} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
-      case 'workout': return {title:'Edit Workout',content:<WorkoutForm day={workout?.day??day} demo={state.demo} workout={workout} onSave={async entry=>{if(await saveJournal(latest=>({workouts:saveEntry(latest.workouts,entry)}),'Workout saved'))go('workouts')}}/>}
+      case 'workout': {
+        if (!workout) return
+        return {
+          title: 'Edit Workout',
+          content: (
+            <WorkoutForm
+              day={workout.day}
+              demo={state.demo}
+              workout={workout}
+              onSave={entry => editSavedWorkout(workout, entry)}
+            />
+          ),
+        }
+      }
+      case 'joint-action': {
+        const movement = modal.movement!
+        const sets = coverage?.movements.find(([action]) => action === movement)?.[1] ?? []
+        return { title: jointActionLabels[movement], content: <JointActionSets sets={sets} /> }
+      }
       case 'workout-detail': return {title:workout!.name,content:<><p className="sheet-copy">{formatDate(workout!.day)}</p><div className="sheet-list">{workout!.sets.map(set=><Row key={set.id} icon="workouts" label={set.exercise} end={`${set.reps} reps · ${fmt(set.weight)} lb`}/>)}</div><button className="primary" onClick={()=>setModal({kind:'workout',workout})}>Edit Workout</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-workout',workout})}>Delete Workout</button></>}
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
@@ -294,7 +386,13 @@ export function App() {
           <Row icon="sleep" label="Sleep" end={log.sleep===undefined?'—':fmt(log.sleep)+' hr'} arrow onClick={()=>action('sleep')}/>
           <Row icon="water" label="Hydration" end={log.water===undefined?'—':fmt(log.water)+' gal'} arrow onClick={()=>action('water')}/>
         </section>
-        <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
+        {coverage && (
+          <JointActionCoverage
+            coverage={coverage}
+            onOpen={movement => setModal({ kind: 'joint-action', movement })}
+          />
+        )}
+        <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadState, saveEntry, storageKey, type Workout } from '../src/data.ts'
 import {
-  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey,
-  type DraftWorkout,
+  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey,
+  validateFinishedWorkout, type DraftWorkout,
 } from '../src/session.ts'
 
 const press: Workout = {
@@ -117,4 +117,34 @@ test('finishing a resumed workout records both sets once', () => {
     ['Test press', 10, 40],
     ['Test row', 8, 60],
   ])
+})
+
+test('saved workout edits preserve remote field changes and removed sets', () => {
+  const [first] = press.sets
+  const local = { ...press, sets: [{ ...first, weight: 45 }, press.sets[1]] }
+  const stored = { ...press, name: 'Updated workout', sets: [{ ...first, reps: 11 }] }
+
+  assert.deepEqual(mergeSavedWorkout(press, local, stored), {
+    ...stored,
+    sets: [{ ...first, reps: 11, weight: 45 }],
+  })
+})
+
+test('finishing rejects incomplete workouts and accepts an explicit zero weight', () => {
+  const set = { ...press.sets[0], weight: 0 }
+  const draft: DraftWorkout = { ...press, name: ' Test name ', sets: [{ ...set, exercise: ' Test press ' }] }
+  const invalid: DraftWorkout[] = [
+    { ...draft, name: ' ' },
+    { ...draft, sets: [] },
+    ...[
+      { exercise: ' ' }, { reps: 0 }, { reps: -1 }, { reps: 1.5 },
+      { weight: null }, { weight: -1 }, { weight: Infinity }, { weight: NaN },
+    ].map(change => ({ ...draft, sets: [{ ...set, ...change }] })),
+  ]
+  for (const workout of invalid) {
+    assert.ok('error' in validateFinishedWorkout(workout))
+  }
+  assert.deepEqual(validateFinishedWorkout(draft), {
+    workout: { ...draft, name: 'Test name', sets: [set] },
+  })
 })

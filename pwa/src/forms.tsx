@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
+import { exerciseLibrary } from './jointActions'
 import { Icon } from './scene'
-import { sameDraft, type DraftSet, type DraftWorkout } from './session'
+import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
@@ -59,6 +60,7 @@ const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.d
 export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>void;onDiscard?:()=>void
 }) {
+  const libraryId = useId()
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
   const [error,setError]=useState('')
@@ -66,7 +68,7 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   const [id]=useState(()=>workout?.id??uid())
   const latest=useRef({name,sets})
   const [echo,setEcho]=useState<DraftWorkout>(()=>({id,day:workout?.day??day,name,sets}))
-  if(workout&&!sameDraft(asDraft(workout),echo)){
+  if(onDraft && workout && !sameDraft(asDraft(workout),echo)){
     const next=asDraft(workout)
     setEcho(next)
     setName(next.name)
@@ -88,19 +90,22 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   }
   return <form onSubmit={event=>{
     event.preventDefault()
-    const current=latest.current
-    const title=current.name.trim()
-    const records=current.sets.map(set=>({...set,exercise:set.exercise.trim()}))
-    const complete=records.filter((set):set is DraftSet&{weight:number}=>set.weight!==null&&Number.isInteger(set.reps)&&set.reps>=1&&set.weight>=0)
-    if(!title||records.some(set=>!set.exercise)){setError('Enter a workout name and an exercise for every set.');return}
-    if(complete.length!==records.length){setError('Enter reps and weight for every set.');return}
-    onSave({id,day:workout?.day??day,name:title,sets:complete.map(set=>({id:set.id,exercise:set.exercise,reps:set.reps,weight:set.weight}))})
+    const result = validateFinishedWorkout({ id, day: workout?.day ?? day, ...latest.current })
+    if ('error' in result) {
+      setError(result.error)
+      return
+    }
+    setError('')
+    onSave(result.workout)
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
     {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}
+    <datalist id={libraryId}>
+      {exerciseLibrary.map(({ name }) => <option key={name} value={name} />)}
+    </datalist>
     {sets.map((set,index)=><fieldset key={set.id+'-'+epoch}>
       <legend>Set {index+1}</legend>
-      <label>Exercise<input name={set.id+'-exercise'} defaultValue={set.exercise} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
+      <label>Exercise<input name={set.id+'-exercise'} list={libraryId} defaultValue={set.exercise} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
       <div className="form-grid">
         <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>
