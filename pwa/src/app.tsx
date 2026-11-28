@@ -8,7 +8,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, loggedSets, putSession, saveSessions, sessionKey, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
@@ -24,6 +24,7 @@ type Modal={kind:string; meal?:Meal; workout?:Workout; title?:string; message?:s
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
+  const sessionBase=useRef(loadSessions(localStorage))
   const [route,setRoute]=useState(getRoute)
   const [day,setDay]=useState(()=>state.demo?demoDay:dateKey())
   const [modal,setModal]=useState<Modal|undefined>(()=>activeSession(loadSessions(localStorage),loadState(localStorage).demo)?{kind:'session',resumed:true}:undefined)
@@ -124,6 +125,7 @@ export function App() {
   function writeSessions(next:Sessions) {
     try {
       saveSessions(localStorage,next)
+      sessionBase.current=next
       setSessions(next)
       setStorageError('')
       return true
@@ -132,8 +134,22 @@ export function App() {
       return false
     }
   }
-  function writeSession(demo:boolean,workout:Workout|null) {
-    return writeSessions(putSession(loadSessions(localStorage),demo,workout))
+  function writeSession(demo:boolean,workout:DraftWorkout|null) {
+    try {
+      const storedFile=loadSessions(localStorage)
+      const stored=activeSession(storedFile,demo)
+      const base=activeSession(sessionBase.current,demo)
+      const nextWorkout=workout?mergeDraft(base,workout,stored):null
+      const next=putSession(storedFile,demo,nextWorkout)
+      saveSessions(localStorage,next)
+      sessionBase.current=putSession(sessionBase.current,demo,nextWorkout)
+      setSessions(next)
+      setStorageError('')
+      return nextWorkout
+    } catch {
+      setStorageError('Atlas.OS could not save to this browser. Free some storage and try again.')
+      return undefined
+    }
   }
   function startOrResume() {
     if(activeSession(sessions,state.demo)){setModal({kind:'session',resumed:true});return}
@@ -143,8 +159,14 @@ export function App() {
     }
     if(writeSession(state.demo,draft))setModal({kind:'session'})
   }
-  async function finishSession(entry:Workout) {
-    if(!await saveJournal(latest=>({workouts:saveEntry(latest.workouts,entry)}),'Workout saved'))return
+  async function finishSession(entry:DraftWorkout) {
+    const merged=writeSession(state.demo,entry)
+    if(!merged||merged.sets.some(set=>set.weight===null))return
+    const saved:Workout={
+      id:merged.id,day:merged.day,name:merged.name.trim(),
+      sets:merged.sets.map(set=>({id:set.id,exercise:set.exercise.trim(),reps:set.reps,weight:set.weight??0})),
+    }
+    if(!await saveJournal(latest=>({workouts:saveEntry(latest.workouts,saved)}),'Workout saved'))return
     writeSession(state.demo,null)
     go('workouts')
   }

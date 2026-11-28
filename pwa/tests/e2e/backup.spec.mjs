@@ -76,6 +76,7 @@ test('a real exported backup restores entries and totals into a fresh profile', 
     await openBackup(restored)
     await importBackup(restored, file)
     await expect(dialog(restored)).toContainText('My Journal: 1 meal, 1 workout, 1 day')
+    await expect(dialog(restored)).toContainText('Workouts in progress in My Journal and Demo are cleared too.')
     expect(await snapshot(restored)).toBeNull()
     await button(dialog(restored), 'Restore backup').click()
     await expect(dialog(restored)).toBeHidden()

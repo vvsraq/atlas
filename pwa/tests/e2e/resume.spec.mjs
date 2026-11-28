@@ -116,6 +116,60 @@ test('demo and personal in-progress workouts stay separate', async ({ page }) =>
   expect((await readJson(page, journalKey)).personal.workouts).toEqual([])
 })
 
+test('a stale tab does not overwrite newer edits from another tab', async ({ page, context }) => {
+  await openMyJournal(page)
+  await button(page, 'Start Workout').click()
+  await dialog(page).getByLabel('Workout name').fill('Shared session')
+  await fillSet(page, 0, 'Test row', '8', '60')
+
+  const other = await context.newPage()
+  await other.goto('./')
+  await expect(dialog(other).getByRole('heading', { name: 'Resume Workout' })).toBeVisible()
+  await expect(fieldset(other, 0).getByLabel('Reps', { exact: true })).toHaveValue('8')
+  await expect(fieldset(other, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('60')
+
+  await fieldset(page, 0).getByLabel('Reps', { exact: true }).fill('9')
+  await expect.poll(async () => (await readJson(page, sessionKey))?.personal?.sets?.[0]?.reps).toBe(9)
+  await fieldset(other, 0).getByLabel('Weight (lb)', { exact: true }).fill('75')
+  await expect.poll(async () => {
+    const set = (await readJson(other, sessionKey))?.personal?.sets?.[0]
+    return [set?.reps, set?.weight]
+  }).toEqual([9, 75])
+
+  await other.reload()
+  await expect(fieldset(other, 0).getByLabel('Reps', { exact: true })).toHaveValue('9')
+  await expect(fieldset(other, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('75')
+  await expect(fieldset(other, 0).getByLabel('Exercise', { exact: true })).toHaveValue('Test row')
+})
+
+test('a cleared weight stays blank after reload and an entered 0 can be saved', async ({ page }) => {
+  await openMyJournal(page)
+  await button(page, 'Start Workout').click()
+  await dialog(page).getByLabel('Workout name').fill('Blank weight session')
+  await fillSet(page, 0, 'Test press', '10', '40')
+  await fieldset(page, 0).getByLabel('Weight (lb)', { exact: true }).fill('')
+  await expect.poll(async () => (await readJson(page, sessionKey))?.personal?.sets?.[0]?.weight).toBeNull()
+
+  await page.reload()
+  await expect(dialog(page).getByRole('heading', { name: 'Resume Workout' })).toBeVisible()
+  await expect(fieldset(page, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('')
+  await button(dialog(page), 'Save Workout').click()
+  await expect(dialog(page)).toBeVisible()
+  expect((await readJson(page, journalKey)).personal.workouts).toEqual([])
+
+  await fieldset(page, 0).getByLabel('Weight (lb)', { exact: true }).fill('0')
+  await expect.poll(async () => (await readJson(page, sessionKey))?.personal?.sets?.[0]?.weight).toBe(0)
+  await page.reload()
+  await expect(fieldset(page, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('0')
+  await button(dialog(page), 'Save Workout').click()
+  await expect(dialog(page)).toBeHidden()
+  await page.getByRole('button', { name: /^Blank weight session/ }).click()
+  await expect(dialog(page).getByText('10 reps · 0 lb', { exact: true })).toHaveCount(1)
+  const workouts = (await readJson(page, journalKey)).personal.workouts
+  expect(workouts).toHaveLength(1)
+  expect(workouts[0].sets.map(set => [set.exercise, set.reps, set.weight])).toEqual([['Test press', 10, 0]])
+})
+
 test('discarding an in-progress workout leaves history empty after reload', async ({ page }) => {
   await openMyJournal(page)
   await button(page, 'Start Workout').click()

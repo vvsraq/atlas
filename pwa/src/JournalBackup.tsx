@@ -90,7 +90,7 @@ export function JournalBackup({ readJournal, onRestore }: {
   if (preview) return (
     <section className="journal-backup" aria-labelledby="restore-heading">
       <h3 id="restore-heading">Restore this backup?</h3>
-      <p className="sheet-copy">Restoring replaces both journals, your profile, goals, and settings in this app.</p>
+      <p className="sheet-copy">Restoring replaces both journals, your profile, goals, and settings in this app. Workouts in progress in My Journal and Demo are cleared too.</p>
       <ul className="backup-summary">
         <li>My Journal: {summary(preview.personal)}</li>
         <li>Demo: {summary(preview.sample)}</li>

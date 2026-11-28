@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadState, saveEntry, storageKey, type Workout } from '../src/data.ts'
 import {
-  activeSession, emptySessions, loadSessions, loggedSets, putSession, saveSessions, sessionKey,
+  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey,
+  type DraftWorkout,
 } from '../src/session.ts'
 
 const press: Workout = {
@@ -68,6 +69,43 @@ test('demo and personal sessions stay separate and corrupt session data is ignor
   storage.setItem(sessionKey, '{')
   assert.deepEqual(loadSessions(storage), emptySessions())
   assert.deepEqual(loadSessions({ getItem() { throw new Error('denied') } }), emptySessions())
+})
+
+test('a stale tab keeps newer reps when it only changes weight', () => {
+  const base: DraftWorkout = {
+    id: 'workout',
+    day: '2026-04-02',
+    name: 'Resume test session',
+    sets: [{ id: 'row', exercise: 'Test row', reps: 8, weight: 60 }],
+  }
+  const withReps: DraftWorkout = { ...base, sets: [{ ...base.sets[0], reps: 9 }] }
+  const stored = mergeDraft(base, withReps, base)
+  const weightOnly: DraftWorkout = { ...base, sets: [{ ...base.sets[0], weight: 75 }] }
+  const merged = mergeDraft(base, weightOnly, stored)
+  assert.ok(merged)
+  assert.equal(merged.sets[0].reps, 9)
+  assert.equal(merged.sets[0].weight, 75)
+  assert.equal(merged.sets[0].exercise, 'Test row')
+})
+
+test('a blank weight stays blank and an entered 0 stays 0', () => {
+  const storage = memory()
+  const draft: DraftWorkout = {
+    id: 'workout',
+    day: '2026-04-02',
+    name: 'Blank weight session',
+    sets: [
+      { id: 'blank', exercise: 'Test press', reps: 10, weight: null },
+      { id: 'zero', exercise: 'Test row', reps: 8, weight: 0 },
+    ],
+  }
+  saveSessions(storage, putSession(emptySessions(), false, draft))
+  const loaded = activeSession(loadSessions(storage), false)
+  assert.equal(loaded?.sets[0].weight, null)
+  assert.equal(loaded?.sets[1].weight, 0)
+  const kept = mergeDraft(draft, draft, loaded)
+  assert.equal(kept?.sets[0].weight, null)
+  assert.equal(kept?.sets[1].weight, 0)
 })
 
 test('finishing a resumed workout records both sets once', () => {
