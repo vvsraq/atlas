@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decodeBackup } from '../src/backup.ts'
-import { initialState, type Workout } from '../src/data.ts'
+import { decodeBackup, encodeBackup } from '../src/backup.ts'
+import { initialState, loadState, storageKey, type Workout } from '../src/data.ts'
 import { exerciseByName } from '../src/exercises/query.ts'
 import { defaultInterfaceSettings, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, plannedWeek } from '../src/interfaceSettings.ts'
-import { validateFinishedWorkout } from '../src/session.ts'
+import { mergeSavedWorkout, validateFinishedWorkout } from '../src/session.ts'
 import { countRecordsInRange, personalRecords } from '../src/workoutRecords.ts'
 
 const oldWorkout: Workout = {
@@ -68,12 +68,49 @@ test('PRs beat a prior weight or rep count and ignore ties and future workouts',
   assert.deepEqual([...personalRecords(workout, [oldWorkout, workout, future])], ['reps', 'weight'])
 })
 
+test('a journal saved without RIR loads unchanged from the v1 storage key', () => {
+  const state = initialState()
+  state.personal.workouts.push(oldWorkout)
+  const saved = JSON.stringify(state)
+  assert.deepEqual(loadState({
+    getItem(key) {
+      assert.equal(key, 'atlas.os.react.v1')
+      assert.equal(key, storageKey)
+      return saved
+    },
+  }), state)
+})
+
 test('a v1 backup restores a prior journal without interface settings', () => {
   const state = initialState()
   state.personal.workouts.push(oldWorkout)
   const backup = JSON.stringify({ format: 'atlas-os-backup', version: 1, state })
   assert.deepEqual(decodeBackup(backup), state)
   assert.equal(Object.hasOwn(decodeBackup(backup).personal.workouts[0].sets[0], 'rir'), false)
+})
+
+test('RIR round-trips through a v1 backup in either journal, including zero', () => {
+  const state = initialState()
+  state.personal.workouts.push({ ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir: 0 }] })
+  state.sample.workouts.push({ ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir: 2 }] })
+  assert.deepEqual(decodeBackup(encodeBackup(state)), state)
+})
+
+test('invalid RIR follows the backup validator’s rejection of malformed optional fields', () => {
+  for (const rir of [-1, 1.5, '2', null]) {
+    const state = initialState()
+    const workout = { ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir }] }
+    state.personal.workouts.push(workout as Workout)
+    assert.throws(() => decodeBackup(encodeBackup(state)), /invalid journal data/)
+  }
+})
+
+test('a weight edit merges with a concurrent RIR edit on the same set', () => {
+  const local = { ...oldWorkout, sets: [{ ...oldWorkout.sets[0], weight: 45 }] }
+  const stored = { ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir: 2 }] }
+  const merged = { ...local, sets: [{ ...local.sets[0], rir: 2 }] }
+  assert.deepEqual(mergeSavedWorkout(oldWorkout, local, stored), merged)
+  assert.deepEqual(validateFinishedWorkout(merged), { workout: merged })
 })
 
 test('weekly PR totals use earlier history and preserve the order of same-day sessions', () => {

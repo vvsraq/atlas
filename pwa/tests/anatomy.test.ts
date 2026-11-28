@@ -109,9 +109,13 @@ test('every Anatomy detail link resolves to its original record after URL parsin
   }
 })
 
-test('each Library cross-link resolves and its exercise return route round-trips', () => {
+test('Library routes are unique and every cross-link resolves with a valid return route', () => {
+  const origins = new Set<string>()
   for (const exercise of exerciseCatalog) {
     const origin = exerciseHref(exercise)
+    assert.ok(!origins.has(origin), origin)
+    origins.add(origin)
+    assert.ok(exercise.primary.length > 0, origin)
     const check = (href: string) => {
       const url = new URL(href, 'https://atlas.invalid/atlas/')
       const [path, query] = url.hash.split('?')

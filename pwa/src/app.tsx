@@ -62,8 +62,7 @@ export function App() {
   const [notice,setNotice]=useState('')
   const [storageError,setStorageError]=useState('')
   const journal=state.demo?state.sample:state.personal
-  const storedGoals = state.demo ? state.sampleGoals ?? demoGoals : state.goals
-  const goals = { ...storedGoals, calories: 0, protein: 0, carbs: 0, fat: 0 }
+  const goals=state.demo?state.sampleGoals??demoGoals:state.goals
   const person=state.demo?state.sampleProfile??demoProfile:state.profile
   const meals=journal.meals.filter(meal=>meal.day===day)
   const totals=mealTotals(meals)
@@ -455,6 +454,7 @@ export function App() {
           <p className="sheet-copy">{formatDate(workout!.day)}</p>
           <div className="sheet-list">{workout!.sets.map(set => (
             <Row key={set.id} icon="workouts" label={set.exercise}
+              description={detailed && set.rir !== undefined ? `${set.rir} reps left` : undefined}
               end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title="Personal record">PR</abbr>}</>} />
           ))}</div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
@@ -464,7 +464,7 @@ export function App() {
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
-      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={storedGoals} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
+      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={goals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
       case 'profile': return {title:'Edit Profile',content:<ProfileForm profile={person} onSave={async next=>{if(await saveProfile(next))close()}}/>}
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}

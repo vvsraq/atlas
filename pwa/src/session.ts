@@ -1,4 +1,5 @@
 import { type SetRecord, type Workout } from './data.ts'
+import { isRir } from './workoutRecords.ts'
 
 // In-progress workouts stay out of the journal key so existing saves and backups keep their format.
 export const sessionKey = 'atlas.os.react.session.v1'
@@ -35,7 +36,7 @@ function mergeValue<T>(base: T, local: T, stored: T): T {
 }
 
 function sameSet(a: DraftSet, b: DraftSet) {
-  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight)
+  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight) && a.rir === b.rir
 }
 
 function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T | null): T | null {
@@ -50,12 +51,15 @@ function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T
   }
   if (!local || !stored) return null
   const origin = base ?? stored
-  return {
+  const merged = {
     ...local,
     exercise: mergeValue(origin.exercise, local.exercise, stored.exercise),
     reps: mergeValue(origin.reps, local.reps, stored.reps),
     weight: mergeValue(origin.weight, local.weight, stored.weight),
+    rir: mergeValue(origin.rir, local.rir, stored.rir),
   }
+  if (merged.rir === undefined) delete merged.rir
+  return merged
 }
 
 function mergeSets<T extends DraftSet>(baseSets: T[], localSets: T[], storedSets: T[]) {
@@ -117,7 +121,7 @@ export function validateFinishedWorkout(draft: DraftWorkout): { workout: Workout
     if (weight === null || !Number.isFinite(weight) || weight < 0) {
       return { error: `Enter a weight of 0 or more for set ${number}.` }
     }
-    sets.push({ id, exercise, reps, weight })
+    sets.push({ id, exercise, reps, weight, ...(isRir(set.rir) ? { rir: set.rir } : {}) })
   }
   return { workout: { id: draft.id, day: draft.day, name, sets } }
 }
@@ -147,7 +151,7 @@ function draft(value: unknown): DraftWorkout | null {
     if (set.weight !== null && (typeof set.weight !== 'number' || !Number.isFinite(set.weight) || set.weight < 0)) return null
     ids.add(set.id)
   }
-  return workout as DraftWorkout
+  return { ...workout, sets: workout.sets.map(({ rir, ...set }) => isRir(rir) ? { ...set, rir } : set) }
 }
 
 export function loadSessions(storage: Pick<Storage, 'getItem'>): Sessions {

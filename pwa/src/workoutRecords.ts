@@ -2,6 +2,16 @@ import type { SetRecord, Workout } from './data.ts'
 import { exerciseByName } from './exercises/query.ts'
 import { exerciseKey } from './exercises/types.ts'
 
+export function isRir(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+export function parseRir(value: string): number | undefined {
+  if (!value.trim()) return undefined
+  const number = Number(value)
+  return isRir(number) ? number : undefined
+}
+
 const key = (name: string) => exerciseKey(exerciseByName(name)?.name ?? name)
 type Candidate = Omit<SetRecord, 'weight'> & { weight: number | null }
 

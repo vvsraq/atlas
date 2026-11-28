@@ -74,7 +74,7 @@ test('the schedule question is optional and a first plan can open the logger', a
   await expect(editor.getByLabel('Weight (lb)', { exact: true }).first()).toHaveValue('')
 })
 
-test('an existing journal skips onboarding and detailed mode keeps the same logger columns', async ({ page }) => {
+test('an existing journal skips onboarding and RIR survives reloads and Simple edits', async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'atlas.os.react.v1'
     if (localStorage.getItem(key)) return
@@ -94,6 +94,7 @@ test('an existing journal skips onboarding and detailed mode keeps the same logg
 
   const editor = dialog(page)
   const exercise = editor.getByLabel('Exercise', { exact: true })
+  const rir = editor.getByLabel('Reps left (RIR)', { exact: true })
   const reps = editor.getByLabel('Reps', { exact: true })
   const weight = editor.getByLabel('Weight (lb)', { exact: true })
   await editor.getByLabel('Workout name').fill('Synthetic record')
@@ -101,6 +102,7 @@ test('an existing journal skips onboarding and detailed mode keeps the same logg
   await weight.fill('45')
   await reps.fill('8')
   await expect(editor.getByText('PR', { exact: true })).toHaveCount(0)
+  await expect(rir).toHaveCount(0)
   const columns = async () => Promise.all([weight, reps].map(async field => {
     const box = await field.boundingBox()
     return { x: box.x, width: box.width }
@@ -113,6 +115,11 @@ test('an existing journal skips onboarding and detailed mode keeps the same logg
   await button(page, 'Resume workout').click()
   await expect(editor.getByText('PR', { exact: true })).toBeVisible()
   expect(await columns()).toEqual(simple)
+  await expect(rir).toBeVisible()
+  await rir.fill('2')
+  await page.reload()
+  await button(page, 'Resume workout').click()
+  await expect(rir).toHaveValue('2')
   await button(editor, 'Finish workout').click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
   await expect(editor.getByText('PR', { exact: true })).toBeVisible()
@@ -122,6 +129,19 @@ test('an existing journal skips onboarding and detailed mode keeps the same logg
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Workouts' }).click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
   await expect(editor.getByText('PR', { exact: true })).toHaveCount(0)
+  await expect(editor.getByText('2 reps left', { exact: true })).toHaveCount(0)
+  await button(editor, 'Edit Workout').click()
+  await expect(rir).toHaveCount(0)
+  expect(await columns()).toEqual(simple)
+  await reps.fill('9')
+  await button(editor, 'Finish workout').click()
+  await settings(page).click()
+  await page.getByLabel('Logging mode').selectOption('Show me everything')
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Workouts' }).click()
+  await page.getByRole('button', { name: /^Synthetic record/ }).click()
+  await expect(editor.getByText('2 reps left', { exact: true })).toBeVisible()
+  await expect(editor.getByText(/9 reps/)).toBeVisible()
 })
 
 test('system theme follows the device, manual theme persists, and both maskable icons resolve', async ({ page, request }) => {
@@ -166,6 +186,8 @@ test('Library disclosure and cross-links work in light mode, then add the exerci
   await expect(dialog(page).getByLabel('Exercise', { exact: true })).toHaveValue('Face pull')
   await button(dialog(page), 'Close').click()
   await page.getByRole('link', { name: 'Back to library' }).click()
+  await expect(page.getByRole('searchbox', { name: 'Search exercises' })).toHaveValue('face pull')
+  await expect(page.getByLabel('Equipment')).toHaveValue('cable')
   await expect(result).toHaveCount(1)
 })
 
@@ -181,12 +203,37 @@ test('a fresh profile can open and reload an exercise deep link offline before s
   await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeFocused()
 })
 
-test('Demo shows logged food totals without suggesting calorie or macro goals', async ({ page }) => {
+test('Demo offers nutrient goal fields and My Journal displays stored goals with the motion form filter', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'atlas.os.react.v1'
+    if (localStorage.getItem(key)) return
+    const journal = { meals: [], workouts: [], days: {}, chats: [] }
+    localStorage.setItem(key, JSON.stringify({
+      demo: true, sample: journal, personal: journal,
+      goals: { calories: 1234, protein: 56, carbs: 78, fat: 90, steps: 0, sleep: 0, water: 0 },
+    }))
+  })
   await page.goto('./#/nutrition')
-  await expect(page.getByText('Today’s Intake')).toBeVisible()
-  await expect(page.getByText('2,800 kcal')).toHaveCount(0)
+  const intake = page.getByRole('button', { name: /Today’s Intake/ })
+  await expect(intake).toContainText('/ 2,800 kcal')
   await page.goto('./#/profile')
   await button(page, 'Edit Goals').click()
-  await expect(dialog(page).getByLabel('Steps', { exact: true })).toBeVisible()
-  await expect(dialog(page).getByLabel(/calorie|protein|carbs|fats/i)).toHaveCount(0)
+  const editor = dialog(page)
+  for (const label of ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fats (g)']) {
+    await expect(editor.getByLabel(label, { exact: true })).toBeVisible()
+  }
+  await editor.getByLabel('Calories (kcal)', { exact: true }).fill('2345')
+  await button(editor, 'Save Goals').click()
+  await page.goto('./#/nutrition')
+  await expect(intake).toContainText('/ 2,345 kcal')
+  await button(page, 'Demo data').click()
+  await button(dialog(page), 'Open My Journal').click()
+  await expect(intake).toContainText('/ 1,234 kcal')
+  await page.goto('./#/profile')
+  await button(page, 'Edit Goals').click()
+  await expect(editor.getByLabel(/calorie|protein|carbs|fats/i)).toHaveCount(0)
+  await editor.getByLabel('Steps', { exact: true }).fill('100')
+  await button(editor, 'Save Goals').click()
+  await page.goto('./#/nutrition')
+  await expect(intake).toContainText('/ 1,234 kcal')
 })

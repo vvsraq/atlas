@@ -1,4 +1,4 @@
-import { personalRecords } from './workoutRecords'
+import { parseRir, personalRecords } from './workoutRecords'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
@@ -180,7 +180,14 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
           {ready ? <><Icon name="check" size={20} /><span className="visually-hidden">Done</span></> : '—'}
         </span>
       </div>
-      {records?.has(set.id) && <div className="logger-details"><abbr className="pr-tag" title="Personal record">PR</abbr></div>}
+      {detailed && <div className="logger-details">
+        <label>Reps left (RIR)
+          <input name={set.id + '-rir'} type="number" inputMode="numeric" min="0" step="1"
+            defaultValue={parseRir(String(set.rir ?? ''))}
+            onChange={event => changeSet(set.id, { rir: parseRir(event.target.value) })} />
+        </label>
+        {records?.has(set.id) && <abbr className="pr-tag" title="Personal record">PR</abbr>}
+      </div>}
       {sets.length>1 && <button type="button" className="text-button" onClick={() => {
         pendingFeedback.current.delete(set.id)
         if (savedSet === set.id) setSavedSet(undefined)
@@ -194,8 +201,8 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   </form>
 }
 
-export function GoalForm({goals,onSave}:{goals:Goals;onSave:(goals:Goals)=>void}) {
-  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>!nutrients.includes(key as typeof nutrients[number]))
+export function GoalForm({goals,demo,onSave}:{goals:Goals;demo:boolean;onSave:(goals:Goals)=>void}) {
+  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
   return <form onSubmit={event=>{const form=submit(event);onSave({...goals,...Object.fromEntries(keys.map(key=>[key,numberValue(form,key)??0]))})}}>
     <p className="form-note">Leave a field blank to clear its goal.</p>
     <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='water'?10:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>
