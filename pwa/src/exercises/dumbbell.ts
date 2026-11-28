@@ -3,7 +3,7 @@ import type { Exercise } from './types.ts'
 export const dumbbellExercises = [
   {
     name: 'Elbows-out shoulder press',
-    aliases: ['Shoulder press (elbows out)', 'Elbows-out shoulder presses'],
+    aliases: ['Shoulder press (elbows out)', 'Elbows-out shoulder presses', 'Dumbbell shoulder press'],
     primary: ['shoulders'],
     secondary: ['triceps'],
     actions: ['shoulderAbduction', 'elbowExtension'],
@@ -20,7 +20,7 @@ export const dumbbellExercises = [
   },
   {
     name: 'Lateral raise',
-    aliases: ['Dumbbell lateral raise', 'Cable lateral raise', 'Lateral raises', 'Lateralraise'],
+    aliases: ['Dumbbell lateral raise', 'Lateral raises', 'Lateralraise'],
     primary: ['shoulders'],
     secondary: ['traps'],
     actions: ['shoulderAbduction'],
@@ -88,7 +88,7 @@ export const dumbbellExercises = [
   },
   {
     name: 'Elbows-tucked row',
-    aliases: ['Row (elbows tucked)', 'Elbows-tucked rows'],
+    aliases: ['Row (elbows tucked)', 'Elbows-tucked rows', 'Dumbbell row'],
     primary: ['lats'],
     secondary: ['biceps'],
     actions: ['shoulderExtension', 'elbowFlexion'],
@@ -241,7 +241,7 @@ export const dumbbellExercises = [
   },
   {
     name: 'Bicep curl',
-    aliases: ['Biceps curl', 'Dumbbell curl', 'Barbell curl', 'Bicep curls'],
+    aliases: ['Biceps curl', 'Dumbbell curl', 'Bicep curls'],
     primary: ['biceps'],
     secondary: ['forearms'],
     actions: ['elbowFlexion'],
@@ -549,7 +549,7 @@ export const dumbbellExercises = [
     name: 'Side bend',
     aliases: ['Side bends', 'Sidebend', 'Dumbbell side bend'],
     primary: ['core'],
-    secondary: [],
+    secondary: ['lowerBack'],
     actions: ['trunkLateralFlexion'],
     equipment: 'dumbbell',
     cues: [
@@ -594,6 +594,40 @@ export const dumbbellExercises = [
     mistakes: [
       'Opening the hands and dropping the dumbbells.',
       'Bending the elbows to lift the weight.',
+    ],
+  },
+  {
+    name: 'Dumbbell bench press',
+    aliases: ['Flat dumbbell press', 'Dumbbell bench presses', 'DB bench press'],
+    primary: ['chest'],
+    secondary: ['triceps', 'shoulders'],
+    actions: ['shoulderHorizontalAdduction', 'elbowExtension'],
+    equipment: 'dumbbell',
+    cues: [
+      'Plant your feet and start with a dumbbell above each side of your chest.',
+      'Lower the weights beside your chest with your forearms nearly vertical and upper arms angled slightly in from your shoulders.',
+      'Press up and slightly inward, keeping your wrists stacked over your elbows.',
+    ],
+    mistakes: [
+      'Letting the weights pull the elbows straight out or deeper than you can control.',
+      'Banging the dumbbells together at the top.',
+    ],
+  },
+  {
+    name: 'Dumbbell Romanian deadlift',
+    aliases: ['Dumbbell RDL', 'Dumbbell Romanian deadlifts'],
+    primary: ['hamstrings', 'glutes'],
+    secondary: ['lowerBack', 'forearms'],
+    actions: ['hipExtension'],
+    equipment: 'dumbbell',
+    cues: [
+      'Hold a dumbbell in each hand in front of your thighs and soften your knees.',
+      'Send your hips back as the weights slide close to your legs.',
+      'Stop where you can hold your back position, then drive your hips forward to stand.',
+    ],
+    mistakes: [
+      'Bending the knees more and turning the hinge into a squat.',
+      'Reaching the weights toward the floor after the hips stop moving.',
     ],
   },
 ] as const satisfies readonly Exercise[]

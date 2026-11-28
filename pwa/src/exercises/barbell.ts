@@ -3,7 +3,7 @@ import type { Exercise } from './types.ts'
 export const barbellExercises = [
   {
     name: 'Bench press',
-    aliases: ['Barbell bench press', 'Dumbbell bench press', 'Flat bench press', 'Bench presses', 'Benchpress'],
+    aliases: ['Barbell bench press', 'Flat bench press', 'Bench presses', 'Benchpress'],
     primary: ['chest'],
     secondary: ['triceps', 'shoulders'],
     actions: ['shoulderHorizontalAdduction', 'elbowExtension'],
@@ -88,7 +88,7 @@ export const barbellExercises = [
   },
   {
     name: 'Overhead press',
-    aliases: ['Shoulder press', 'Dumbbell shoulder press', 'Military press', 'OHP', 'Overhead presses'],
+    aliases: ['Shoulder press', 'Military press', 'OHP', 'Overhead presses'],
     primary: ['shoulders'],
     secondary: ['triceps'],
     actions: ['elbowExtension'],
@@ -190,7 +190,7 @@ export const barbellExercises = [
   },
   {
     name: 'Row',
-    aliases: ['Cable row', 'Seated row', 'Dumbbell row', 'Barbell row', 'Rows'],
+    aliases: ['Barbell row', 'Rows'],
     primary: ['upperBack'],
     secondary: ['lats', 'biceps'],
     actions: ['elbowFlexion'],
@@ -309,7 +309,7 @@ export const barbellExercises = [
   },
   {
     name: 'Squat',
-    aliases: ['Squats', 'Barbell squat', 'Back squat', 'Front squat', 'Goblet squat'],
+    aliases: ['Squats', 'Barbell squat', 'Back squat'],
     primary: ['quads', 'glutes'],
     secondary: ['hamstrings', 'core'],
     actions: ['hipExtension', 'kneeExtension'],
@@ -394,7 +394,7 @@ export const barbellExercises = [
   },
   {
     name: 'Romanian deadlift',
-    aliases: ['RDL', 'Barbell Romanian deadlift', 'Dumbbell Romanian deadlift', 'Romanian deadlifts'],
+    aliases: ['RDL', 'Barbell Romanian deadlift', 'Romanian deadlifts'],
     primary: ['hamstrings'],
     secondary: ['glutes', 'lowerBack'],
     actions: ['hipExtension'],
@@ -530,7 +530,7 @@ export const barbellExercises = [
   },
   {
     name: 'Hip thrust',
-    aliases: ['Barbell hip thrust', 'Glute bridge', 'Hip thrusts', 'Hipthrust'],
+    aliases: ['Barbell hip thrust', 'Hip thrusts', 'Hipthrust'],
     primary: ['glutes'],
     secondary: ['hamstrings'],
     actions: ['hipExtension'],
@@ -611,6 +611,40 @@ export const barbellExercises = [
     mistakes: [
       'Letting the wrists fold back under the bar.',
       'Using a sway of the trunk to lift the bar.',
+    ],
+  },
+  {
+    name: 'Barbell curl',
+    aliases: ['Barbell curls', 'Straight-bar curl'],
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    actions: ['elbowFlexion'],
+    equipment: 'barbell',
+    cues: [
+      'Stand upright and hold the bar with your palms facing forward.',
+      'Bend the elbows to lift the bar while keeping the upper arms close to your sides.',
+      'Lower the bar until the arms are straight.',
+    ],
+    mistakes: [
+      'Using a hip drive to start each rep.',
+      'Bending the wrists back as the bar comes up.',
+    ],
+  },
+  {
+    name: 'Front squat',
+    aliases: ['Barbell front squat', 'Front squats'],
+    primary: ['quads', 'glutes'],
+    secondary: ['core', 'upperBack'],
+    actions: ['hipExtension', 'kneeExtension'],
+    equipment: 'barbell',
+    cues: [
+      'Rest the bar across the front of the shoulders in a front rack and keep the elbows lifted.',
+      'Bend the knees and hips, keeping the whole foot planted and the bar over the midfoot.',
+      'Drive through the floor and stand with the chest and hips rising together.',
+    ],
+    mistakes: [
+      'Letting the elbows drop and the bar roll forward.',
+      'Shifting onto the toes during the descent.',
     ],
   },
 ] as const satisfies readonly Exercise[]

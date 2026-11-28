@@ -20,9 +20,9 @@ export const cableExercises = [
   },
   {
     name: 'Seated cable row',
-    aliases: ['Seated cable rows'],
+    aliases: ['Seated cable rows', 'Cable row', 'Seated row'],
     primary: ['upperBack'],
-    secondary: ['lats', 'biceps'],
+    secondary: ['lats', 'biceps', 'traps'],
     actions: ['scapularRetraction', 'elbowFlexion'],
     equipment: 'cable',
     cues: [
@@ -475,6 +475,23 @@ export const cableExercises = [
     mistakes: [
       'Letting the cable pull the heels up.',
       'Rounding the back at the bottom.',
+    ],
+  },
+  {
+    name: 'Cable lateral raise',
+    aliases: ['Cable lateral raises'],
+    primary: ['shoulders'],
+    secondary: ['traps'],
+    actions: ['shoulderAbduction'],
+    equipment: 'cable',
+    cues: [
+      'Stand side-on to a low pulley and hold the handle with the hand farthest from it.',
+      'Raise the arm out to the side with a slight bend at the elbow.',
+      'Lower slowly, letting the cable pull the arm back to the start.',
+    ],
+    mistakes: [
+      'Rotating your torso to move the handle.',
+      'Leading the lift with a shrug.',
     ],
   },
 ] as const satisfies readonly Exercise[]

@@ -23,7 +23,7 @@ function workout(day: string, exercise: string): Workout {
 }
 
 test('library names and aliases are unique, including hyphen and spacing variants', () => {
-  assert.ok(exerciseCatalog.length >= 150 && exerciseCatalog.length <= 200, String(exerciseCatalog.length))
+  assert.ok(exerciseCatalog.length >= 150 && exerciseCatalog.length <= 220, String(exerciseCatalog.length))
   const owners = new Map<string, string>()
   for (const exercise of exerciseCatalog) {
     for (const label of [exercise.name, ...exercise.aliases]) {
@@ -95,4 +95,55 @@ test('a library name and its one-word alias count in joint action coverage', () 
   assert.equal(alias.untagged, 0)
   assert.deepEqual(named.movements.map(([action]) => action), actions)
   assert.deepEqual(alias.movements.map(([action]) => action), actions)
+})
+
+test('equipment names in aliases agree with the exercise equipment', () => {
+  const equipmentTerms = {
+    barbell: /\b(barbell|ez bar|straight bar|hex bar|trap bar)\b/,
+    dumbbell: /\b(dumbbell|dumbbells|db)\b|^dbinclinepress$/,
+    cable: /\bcable\b|^cable/,
+    machine: /\b(machine|smith|plate loaded)\b/,
+    bodyweight: /\b(bodyweight|body weight)\b/,
+    kettlebell: /\b(kettlebell|kb)\b|^kettlebell/,
+    band: /\b(resistance band|band|banded)\b|^band/,
+  }
+
+  for (const exercise of exerciseCatalog) {
+    for (const alias of exercise.aliases) {
+      for (const [equipment, pattern] of Object.entries(equipmentTerms)) {
+        if (pattern.test(exerciseKey(alias))) assert.equal(exercise.equipment, equipment, alias)
+      }
+    }
+  }
+})
+
+test('audited variant names resolve to their matching equipment', () => {
+  const variants = {
+    'Dumbbell bench press': 'dumbbell',
+    'Dumbbell shoulder press': 'dumbbell',
+    'Dumbbell row': 'dumbbell',
+    'Dumbbell Romanian deadlift': 'dumbbell',
+    'Cable row': 'cable',
+    'Seated row': 'cable',
+    'Cable lateral raise': 'cable',
+    'Barbell curl': 'barbell',
+    'Front squat': 'barbell',
+    'Goblet squat': 'kettlebell',
+    'Glute bridge': 'bodyweight',
+  }
+  for (const [name, equipment] of Object.entries(variants)) {
+    assert.equal(exerciseByName(name)?.equipment, equipment, name)
+  }
+  assert.equal(exerciseByName('Dumbbell bench press')?.name, 'Dumbbell bench press')
+  assert.ok(!exerciseByName('Bench press')?.aliases.includes('Dumbbell bench press'))
+})
+
+test('saved dumbbell bench press sets still count in Coverage', () => {
+  const day = '2026-01-07'
+  const { movements, untagged } = getJointActionCoverage([workout(day, 'Dumbbell bench press')], day)
+  assert.equal(untagged, 0)
+  assert.deepEqual(movements.map(([action, sets]) => [action, sets[0].set.exercise]), [
+    ['elbowExtension', 'Dumbbell bench press'],
+    ['shoulderHorizontalAdduction', 'Dumbbell bench press'],
+  ])
 })

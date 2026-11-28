@@ -20,7 +20,7 @@ export const kettlebellExercises = [
   },
   {
     name: 'Kettlebell goblet squat',
-    aliases: ['Kettlebell goblet squats', 'Kettlebellgobletsquat'],
+    aliases: ['Kettlebell goblet squats', 'Kettlebellgobletsquat', 'Goblet squat'],
     primary: ['quads'],
     secondary: ['glutes'],
     actions: ['hipExtension', 'kneeExtension'],

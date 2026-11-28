@@ -106,7 +106,7 @@ export const bodyweightExercises = [
   {
     name: 'Push-up plus',
     aliases: ['Pushup plus', 'Scapular push-up', 'Scapular pushup'],
-    primary: ['chest'],
+    primary: ['chest', 'upperBack'],
     secondary: ['shoulders'],
     actions: ['scapularProtraction', 'shoulderHorizontalAdduction'],
     equipment: 'bodyweight',
@@ -747,6 +747,23 @@ export const bodyweightExercises = [
     mistakes: [
       'Yanking the head up to look at the ceiling.',
       'Holding the breath and shrugging the shoulders.',
+    ],
+  },
+  {
+    name: 'Glute bridge',
+    aliases: ['Glute bridges', 'Bodyweight glute bridge'],
+    primary: ['glutes'],
+    secondary: ['hamstrings', 'core'],
+    actions: ['hipExtension'],
+    equipment: 'bodyweight',
+    cues: [
+      'Lie on your back with knees bent and feet flat.',
+      'Press through your feet and raise your hips until your shoulders, hips and knees form a line.',
+      'Lower your hips to the floor with control.',
+    ],
+    mistakes: [
+      'Arching the lower back to gain height.',
+      'Letting your knees drift inward as you lift.',
     ],
   },
 ] as const satisfies readonly Exercise[]

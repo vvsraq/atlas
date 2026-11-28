@@ -5,24 +5,35 @@ import {
   libraryDisclaimer,
   muscleLabels,
   type Equipment,
-  type Exercise,
   type Muscle,
 } from './exercises/catalog.ts'
-import { filterExercises } from './exercises/query.ts'
+import { exerciseByName, filterExercises } from './exercises/query.ts'
 import { jointActionLabels, type JointAction } from './jointActions.ts'
 import { Icon } from './scene'
+import { actionHref, exerciseHref, groupHref, muscleHref, musclesForExercise } from './anatomy/reference'
 
 const muscles = Object.entries(muscleLabels) as [Muscle, string][]
 const equipment = Object.entries(equipmentLabels) as [Equipment, string][]
 const actions = (Object.entries(jointActionLabels) as [JointAction, string][])
   .sort((a, b) => a[1].localeCompare(b[1]))
 
-export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
+function resolveExercise(path: string) {
+  try {
+    return exerciseByName(decodeURIComponent(path))
+  } catch {
+    return undefined
+  }
+}
+
+export function ExerciseLibrary({ exercisePath, go }: {
+  exercisePath: string
+  go: (route: string) => void
+}) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const [gear, setGear] = useState<Equipment | ''>('')
   const [action, setAction] = useState<JointAction | ''>('')
-  const [selected, setSelected] = useState<Exercise | null>(null)
+  const selected = resolveExercise(exercisePath)
   const matches = useMemo(
     () => filterExercises({ query, muscle, equipment: gear, action }),
     [query, muscle, gear, action],
@@ -31,10 +42,11 @@ export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
 
   if (selected) {
     const note = categoryNotes[selected.equipment]
+    const anatomyMuscles = musclesForExercise(selected)
     return (
       <div className="screen connecting exercise-library">
         <div className="detail-title">
-          <button type="button" className="back" aria-label="Back to library" onClick={() => setSelected(null)}>
+          <button type="button" className="back" aria-label="Back to library" onClick={() => go('library')}>
             <Icon name="left" size={25} />
           </button>
           <h1>{selected.name}</h1>
@@ -42,11 +54,23 @@ export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
         <article className="panel library-detail" aria-label={selected.name}>
           <p className="form-note">{equipmentLabels[selected.equipment]}</p>
           <h2>Muscles</h2>
-          <p>Primary: {selected.primary.map(item => muscleLabels[item]).join(', ')}</p>
-          <p>Secondary: {selected.secondary.length ? selected.secondary.map(item => muscleLabels[item]).join(', ') : 'None'}</p>
+          <p><strong>Primary</strong> · <MuscleGroups groups={selected.primary} /></p>
+          <p><strong>Secondary</strong> · <MuscleGroups groups={selected.secondary} /></p>
+          {anatomyMuscles.length > 0 && (
+            <>
+              <p className="form-note">Muscles with a matching group and joint action</p>
+              <ul>
+                {anatomyMuscles.map(item => (
+                  <li key={item.id}><a className="reference-link" href={muscleHref(item.id)}>{item.name}</a></li>
+                ))}
+              </ul>
+            </>
+          )}
           <h2>Joint actions</h2>
           <ul>
-            {selected.actions.map(item => <li key={item}>{jointActionLabels[item]}</li>)}
+            {selected.actions.map(item => (
+              <li key={item}><a className="reference-link" href={actionHref(item)}>{jointActionLabels[item]}</a></li>
+            ))}
           </ul>
           <h2>How to</h2>
           <ol aria-label="How to">
@@ -73,11 +97,12 @@ export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
   return (
     <div className="screen connecting exercise-library">
       <div className="detail-title">
-        <button type="button" className="back" aria-label="Back to Workouts" onClick={onBack}>
+        <button type="button" className="back" aria-label="Back to Workouts" onClick={() => go('workouts')}>
           <Icon name="left" size={25} />
         </button>
         <h1>Exercise Library</h1>
       </div>
+      {exercisePath && <p className="form-note">Exercise entry unavailable.</p>}
       <p className="form-note library-note">
         Search common gym exercises on this device. Logging a library name counts its joint actions in Coverage.
       </p>
@@ -124,7 +149,7 @@ export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
       <section className="panel list" aria-label="Exercise results">
         <p className="form-note">{matches.length} {matches.length === 1 ? 'exercise' : 'exercises'}</p>
         {matches.length ? matches.map(exercise => (
-          <button type="button" className="row" key={exercise.name} onClick={() => setSelected(exercise)}>
+          <button type="button" className="row" key={exercise.name} onClick={() => go(exerciseHref(exercise).slice(2))}>
             <i><Icon name="workouts" /></i>
             <span className="row-content">
               <span className="row-label">
@@ -139,4 +164,13 @@ export function ExerciseLibrary({ onBack }: { onBack: () => void }) {
       <p className="form-note">{libraryDisclaimer}</p>
     </div>
   )
+}
+
+function MuscleGroups({ groups }: { groups: readonly Muscle[] }) {
+  return groups.length ? groups.map((item, index) => (
+    <span key={item}>
+      {index > 0 && ', '}
+      <a className="reference-link" href={groupHref(item)}>{muscleLabels[item]}</a>
+    </span>
+  )) : 'None'
 }

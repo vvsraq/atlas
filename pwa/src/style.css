@@ -340,3 +340,24 @@ main { min-width: 0; }
 }
 .suggestion-list button span { min-width: 0; overflow-wrap: anywhere; }
 .suggestion-list small { flex-shrink: 0; color: var(--dim); font-size: 11px; }
+
+.reference-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #35353e;
+  border-radius: 12px;
+  background: #0d0d0e;
+}
+.reference-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 4px;
+  border-radius: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.reference-tabs a[aria-current] { background: #292641; color: #e1ddff; }
+.reference-link { color: #c6ccff; text-decoration: underline; text-underline-offset: 3px; }
