@@ -1,0 +1,191 @@
+import type { Exercise } from './types.ts'
+
+export const kettlebellExercises = [
+  {
+    name: 'Kettlebell swing',
+    aliases: ['Kettlebell swings', 'Kettlebellswing', 'Russian swing'],
+    primary: ['glutes'],
+    secondary: ['hamstrings', 'core'],
+    actions: ['hipExtension'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hinge and hike the bell back between the legs.',
+      'Snap the hips forward so the bell floats to about chest height.',
+      'Let it fall and hinge again.',
+    ],
+    mistakes: [
+      'Squatting the bell down.',
+      'Lifting the bell with the arms instead of the hips.',
+    ],
+  },
+  {
+    name: 'Kettlebell goblet squat',
+    aliases: ['Kettlebell goblet squats', 'Kettlebellgobletsquat'],
+    primary: ['quads'],
+    secondary: ['glutes'],
+    actions: ['hipExtension', 'kneeExtension'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hold the bell at the chest.',
+      'Squat down with the elbows inside the knees.',
+      'Stand until the hips and knees are straight.',
+    ],
+    mistakes: [
+      'Letting the heels lift.',
+      'Letting the knees cave in.',
+    ],
+  },
+  {
+    name: 'Kettlebell deadlift',
+    aliases: ['Kettlebell deadlifts', 'Kettlebelldeadlift'],
+    primary: ['glutes'],
+    secondary: ['hamstrings', 'quads'],
+    actions: ['hipExtension', 'kneeExtension'],
+    equipment: 'kettlebell',
+    cues: [
+      'Stand over the bell with it between the feet.',
+      'Hinge, grip the handle, and stand tall.',
+      'Hinge it back to the floor.',
+    ],
+    mistakes: [
+      'Rounding the back to reach the handle.',
+      'Yanking the bell with a loose brace.',
+    ],
+  },
+  {
+    name: 'Kettlebell clean',
+    aliases: ['Kettlebell cleans', 'Kettlebellclean'],
+    primary: ['glutes'],
+    secondary: ['hamstrings', 'shoulders'],
+    actions: ['hipExtension', 'elbowFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hinge and hike the bell back.',
+      'Extend the hips and guide the bell to the rack on the forearm.',
+      'Stand tall with the elbow close to the ribs.',
+    ],
+    mistakes: [
+      'Curling the bell with the wrist bent back.',
+      'Banging the bell onto the forearm from a high arc.',
+    ],
+  },
+  {
+    name: 'Kettlebell press',
+    aliases: ['Kettlebell presses', 'Kettlebellpress'],
+    primary: ['shoulders'],
+    secondary: ['triceps'],
+    actions: ['shoulderFlexion', 'elbowExtension'],
+    equipment: 'kettlebell',
+    cues: [
+      'Start with the bell racked and the wrist straight.',
+      'Press it overhead until the elbow is straight.',
+      'Pull it back to the rack.',
+    ],
+    mistakes: [
+      'Arching the lower back to finish.',
+      'Letting the wrist bend back under the bell.',
+    ],
+  },
+  {
+    name: 'Kettlebell snatch',
+    aliases: ['Kettlebell snatches', 'Kettlebellsnatch'],
+    primary: ['shoulders'],
+    secondary: ['glutes', 'hamstrings'],
+    actions: ['hipExtension', 'shoulderFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hinge and hike the bell back.',
+      'Extend the hips and punch the hand up through the handle.',
+      'Finish with the bell overhead and the elbow straight.',
+    ],
+    mistakes: [
+      'Letting the bell flip over and slap the forearm.',
+      'Squatting the start instead of hinging.',
+    ],
+  },
+  {
+    name: 'Kettlebell row',
+    aliases: ['Kettlebell rows', 'Kettlebellrow'],
+    primary: ['lats'],
+    secondary: ['biceps'],
+    actions: ['shoulderExtension', 'elbowFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Brace one hand and hinge with a flat back.',
+      'Pull the bell toward the hip.',
+      'Lower it until the elbow is straight.',
+    ],
+    mistakes: [
+      'Rotating the trunk to swing the bell.',
+      'Shrugging the shoulder up.',
+    ],
+  },
+  {
+    name: 'Kettlebell high pull',
+    aliases: ['Kettlebell high pulls', 'Kettlebellhighpull'],
+    primary: ['traps'],
+    secondary: ['glutes', 'shoulders'],
+    actions: ['hipExtension', 'scapularElevation', 'elbowFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hinge and hike the bell back.',
+      'Extend the hips and pull the elbow high.',
+      'Let the bell fall back into the hinge.',
+    ],
+    mistakes: [
+      'Curling the bell with a still hip.',
+      'Leaning back to yank the elbow up.',
+    ],
+  },
+  {
+    name: 'Turkish get-up',
+    aliases: ['Turkish get-ups', 'Turkishgetup', 'Get-up'],
+    primary: ['shoulders'],
+    secondary: ['core', 'glutes'],
+    actions: ['shoulderFlexion', 'hipExtension', 'kneeExtension'],
+    equipment: 'kettlebell',
+    cues: [
+      'Lie on the back and press the bell up with a straight elbow.',
+      'Roll to the elbow, then the hand, and stand while the bell stays overhead.',
+      'Reverse the steps back to the floor.',
+    ],
+    mistakes: [
+      'Bending the elbow that holds the bell.',
+      'Looking away from the bell so it drifts.',
+    ],
+  },
+  {
+    name: 'Kettlebell windmill',
+    aliases: ['Kettlebell windmills', 'Kettlebellwindmill'],
+    primary: ['core'],
+    secondary: ['shoulders', 'hamstrings'],
+    actions: ['trunkLateralFlexion', 'shoulderFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Press the bell overhead and turn the feet out a little.',
+      'Hinge the free hand down the leg while the eyes stay on the bell.',
+      'Stand back up with the elbow still straight.',
+    ],
+    mistakes: [
+      'Bending the overhead elbow.',
+      'Squatting instead of hinging to the side.',
+    ],
+  },
+  {
+    name: 'Overhead carry',
+    aliases: ['Overhead carries', 'Overheadcarry', 'Waiter walk'],
+    primary: ['shoulders'],
+    secondary: ['core'],
+    actions: ['shoulderFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Press the bell overhead and lock the elbow.',
+      'Walk tall with the bell over the foot.',
+      'Keep the ribs down.',
+    ],
+    mistakes: [
+      'Letting the bell drift forward.',
+      'Arching the lower back as you walk.',
+    ],
+  },
+] as const satisfies readonly Exercise[]

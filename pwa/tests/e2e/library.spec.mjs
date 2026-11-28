@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test'
+
+const button = (scope, name) => scope.getByRole('button', { name, exact: true })
+const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
+const dialog = page => page.getByRole('dialog')
+
+test('search, filters, and a detail open from Workouts', async ({ page }) => {
+  await page.goto('./#/workouts')
+  await button(page, 'Exercise Library').click()
+  await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Exercise filters' })).toBeVisible()
+
+  await page.getByLabel('Search exercises').fill('face pull')
+  await page.getByLabel('Muscle').selectOption('shoulders')
+  await page.getByLabel('Equipment').selectOption('cable')
+  await page.getByLabel('Joint action').selectOption('shoulderExternalRotation')
+  const face = page.getByRole('button', { name: /^Face pull\b/ })
+  await expect(face).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Band face pull\b/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Exercise results' })).toContainText('1 exercise')
+
+  await face.click()
+  await expect(page.getByRole('heading', { name: 'Face pull', exact: true })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'How to' }).getByRole('listitem')).toHaveCount(3)
+  await expect(page.getByRole('list', { name: 'Common mistakes' }).getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('article', { name: 'Face pull' })).toContainText('Cable cues follow')
+  await expect(page.getByText('Shoulder external rotation')).toBeVisible()
+
+  await button(page, 'Back to library').click()
+  await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
+  await button(page, 'Back to Workouts').click()
+  await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
+})
+
+test('a picked library suggestion counts in coverage after save', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-01-07T15:00:00Z'))
+  await page.goto('./')
+  await button(page, 'Demo data').click()
+  await button(dialog(page), 'Open My Journal').click()
+  await expect(dialog(page)).toBeHidden()
+  await button(page, 'Start Workout').click()
+
+  const editor = dialog(page)
+  await editor.getByLabel('Workout name').fill('Library suggestion workout')
+  const exercise = editor.getByLabel('Exercise', { exact: true }).first()
+  await exercise.fill('face')
+  await editor.getByRole('listbox', { name: 'Exercise suggestions' }).getByRole('option', { name: /^Face pull\b/ }).click()
+  await expect(exercise).toHaveValue('Face pull')
+  await editor.getByLabel('Reps', { exact: true }).first().fill('12')
+  await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('20')
+  await button(editor, 'Save Workout').click()
+  await expect(editor).toBeHidden()
+
+  await nav(page, 'Progress').click()
+  const coverage = page.getByRole('region', { name: 'Joint Action Coverage', exact: true })
+  await expect(button(coverage, 'Shoulder external rotation 1 set')).toBeVisible()
+  await page.reload()
+  await expect(button(coverage, 'Shoulder external rotation 1 set')).toBeVisible()
+})
+
+test('the library fits a 320px-wide phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('./#/library')
+  await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
+  const listOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(listOverflow).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: /^Bench press\b/ }).click()
+  await expect(page.getByRole('heading', { name: 'Bench press', exact: true })).toBeVisible()
+  const detailOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(detailOverflow).toBeLessThanOrEqual(1)
+})
