@@ -44,7 +44,7 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       await expect(editor.locator('.set-saved-wash')).toHaveCount(1)
       const savedRow = editor.locator('fieldset').filter({ has: page.locator('.set-saved-wash') })
       await expect(savedRow.getByLabel('Exercise', { exact: true })).toHaveValue('Synthetic row')
-      await expect(savedRow.getByRole('status', { name: 'Set saved' })).toBeVisible()
+      await expect(savedRow.getByRole('status')).toHaveText('Set saved')
       await savedRow.getByLabel('Reps', { exact: true }).fill('9')
       await editor.getByLabel('Workout name').focus()
 
@@ -53,6 +53,28 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
         JSON.parse(localStorage.getItem('atlas.os.react.session.v1')).sample.sets[1].reps
       ))
       expect(savedReps).toBe(9)
+
+      await savedRow.getByLabel('Reps', { exact: true }).fill('')
+      await editor.getByLabel('Workout name').focus()
+      await expect(row.getByRole('status')).toBeEmpty()
+      await expect(editor.locator('.set-saved-check')).toHaveCount(0)
+      expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10, 10])
+
+      await row.getByLabel('Reps', { exact: true }).fill('9')
+      await editor.getByLabel('Workout name').focus()
+      await expect(row.getByRole('status')).toHaveText('Set saved')
+      await page.evaluate(() => {
+        const setItem = Storage.prototype.setItem
+        Storage.prototype.setItem = function (key, value) {
+          if (key === 'atlas.os.react.session.v1') throw new DOMException('Test storage failure', 'QuotaExceededError')
+          return setItem.call(this, key, value)
+        }
+      })
+      await row.getByLabel('Reps', { exact: true }).fill('10')
+      await editor.getByLabel('Workout name').focus()
+      await expect(editor.getByRole('alert')).toContainText('could not save')
+      await expect(row.getByRole('status')).toBeEmpty()
+      await expect(editor.locator('.set-saved-check')).toHaveCount(0)
     })
   })
 }

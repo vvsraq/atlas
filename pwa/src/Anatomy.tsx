@@ -193,7 +193,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
                 name: item.name, description: item.joint, href: actionHref(item.id),
               }))
               : searchMuscles(muscleQuery, group, region).map(item => ({
-                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, group, trainingBack),
+                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, initialGroup, trainingBack),
               }))}
             label={showingActions ? 'Joint action results' : 'Muscle results'}
             entryLabel={showingActions ? 'joint action' : 'muscle'}

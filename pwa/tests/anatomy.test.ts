@@ -87,3 +87,23 @@ test('exercise return links round-trip to known Anatomy details', () => {
   assert.equal(anatomyReturnHref('#/anatomy/muscles/missing'), undefined)
   assert.equal(anatomyReturnHref(muscleHref('pectoralis-clavicular') + '?group=bad'), muscleHref('pectoralis-clavicular'))
 })
+
+test('every Anatomy detail link resolves to its original record after URL parsing', () => {
+  function detailId(href: string) {
+    const url = new URL(href, 'https://atlas.invalid/atlas/')
+    return decodeURIComponent(url.hash.split('?')[0].split('/').at(-1)!)
+  }
+
+  for (const muscle of muscles) {
+    assert.equal(muscleById(detailId(muscleHref(muscle.id, muscle.group))), muscle)
+    for (const exercise of exercisesForMuscle(muscle)) {
+      assert.equal(exerciseByName(detailId(exerciseHref(exercise, muscleHref(muscle.id)))), exercise)
+    }
+  }
+  for (const action of anatomyActions) {
+    assert.equal(actionById(detailId(actionHref(action.id))), action)
+    for (const exercise of exercisesForAction(action.id)) {
+      assert.equal(exerciseByName(detailId(exerciseHref(exercise, actionHref(action.id)))), exercise)
+    }
+  }
+})

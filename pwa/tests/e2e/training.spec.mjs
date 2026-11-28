@@ -143,3 +143,13 @@ test('missing Training detail offers working list routes', async ({ page }) => {
   await expect(page.getByText('Training entry unavailable.')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Principle results' }).getByRole('link')).toHaveCount(15)
 })
+
+test('a principle can open a filtered Anatomy list and return to the principle', async ({ page }) => {
+  await page.goto('./#/training/principles/volume')
+  await page.getByRole('link', { name: 'Hamstrings', exact: true }).click()
+  await expect(title(page, 'Anatomy')).toBeFocused()
+  await expect(page.getByLabel('Muscle group')).toHaveValue('hamstrings')
+  await expect(page.getByRole('region', { name: 'Muscle results' }).getByRole('link').first()).toBeVisible()
+  await page.getByRole('link', { name: 'Back to Training' }).click()
+  await expect(title(page, 'Volume')).toBeFocused()
+})

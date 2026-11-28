@@ -59,7 +59,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
     id: 'protein', name: 'Protein', category: 'Macronutrients',
     summary: 'Protein supplies amino acids for building and maintaining tissues and making enzymes and other proteins.',
     points: [
-      'Essential amino acids come from food because the body cannot make them.',
+      'Food supplies the amino acids the body needs but cannot make on its own. These are called essential amino acids.',
       'Beans, lentils, soy foods, dairy, eggs, fish and meat can all supply protein.',
     ],
     related: ['protein-quality', 'protein-distribution', 'protein-powder'], source: macros,
@@ -281,7 +281,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
   },
   {
     id: 'fish-oil', name: 'Fish oil', category: 'Supplements',
-    summary: 'Fish oil supplements provide omega-3 fats, most commonly EPA and DHA.',
+    summary: 'Fish oil supplements provide omega-3 fats such as EPA and DHA. The amounts vary by product.',
     points: [
       'Oily fish provide EPA and DHA alongside protein and other nutrients. Some algae oils also supply EPA or DHA.',
       'Fish oil can cause digestive side effects and can interact with some medicines. Personal questions belong with a clinician.',

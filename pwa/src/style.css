@@ -419,6 +419,14 @@ main { min-width: 0; }
 .nutrition-learn .row-label small { font-size: 12px; line-height: 1.35; }
 .nutrition-reset { min-height: 44px; padding: 8px 12px; color: #c6ccff; }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .workout-set { position: relative; }
 .set-saved-check {
   position: absolute;
@@ -465,8 +473,8 @@ main { min-width: 0; }
 }
 
 @keyframes detail-enter {
-  from { transform: translateX(8px); opacity: .65; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateY(8px); opacity: .65; }
+  to { transform: translateY(0); opacity: 1; }
 }
 @keyframes row-enter {
   from { opacity: .6; }
