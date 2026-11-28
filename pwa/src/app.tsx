@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { JournalBackup } from './JournalBackup'
 import {
   dateKey, demoDay, demoGoals, demoProfile, formatDate, formatNumber as fmt, loadState, mealTotals,
   removeEntry, saveEntry, storageKey, summarize, uid, type Chat, type DayLog, type Journal,
@@ -88,8 +89,9 @@ export function App() {
     if(next==='alfred')setChatId('')
     if(getRoute()!==next)window.location.hash=link(next)
   }
-  async function persist(edit:(latest:State)=>State,message?:string) {
+  async function persist(edit:(latest:State)=>State,message?:string,signal?:AbortSignal) {
     const update=()=>{
+      if(signal?.aborted)return false
       const next=edit(loadState(localStorage))
       localStorage.setItem(storageKey,JSON.stringify(next))
       setState(next)
@@ -103,6 +105,14 @@ export function App() {
       setStorageError('Atlas.OS could not save to this browser. Free some storage and try again.')
       return false
     }
+  }
+  async function restoreBackup(backup:State,signal:AbortSignal) {
+    if(!await persist(()=>backup,'Backup restored',signal))return false
+    setDay(backup.demo?demoDay:dateKey())
+    setChatId('')
+    setPrompt('')
+    close()
+    return true
   }
   function saveJournal(change:(latest:Journal)=>Partial<Journal>,message?:string) {
     const key=state.demo?'sample':'personal'
@@ -182,7 +192,15 @@ export function App() {
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}
       case 'integrations': return {title:'Health Integrations',content:<p className="sheet-copy">No wearables are connected. Use Home to log steps, sleep and hydration manually.</p>}
-      case 'privacy': return {title:'Privacy & Account',content:<><p className="sheet-copy">Entries stay in this browser on this device. Account sign-in, cloud sync and backup are unavailable. Alfred summaries run locally.</p><button className="secondary" onClick={()=>action('mode')}>{state.demo?'Open My Journal':'Open Demo'}</button><small className="build-label">Build {build}</small></>}
+      case 'privacy': return {
+        title:'Privacy & Account',
+        content:<>
+          <p className="sheet-copy">Entries stay in this browser on this device. Alfred summaries run locally.</p>
+          <JournalBackup readJournal={()=>loadState(localStorage)} onRestore={restoreBackup}/>
+          <button className="secondary" onClick={()=>action('mode')}>{state.demo?'Open My Journal':'Open Demo'}</button>
+          <small className="build-label">Build {build}</small>
+        </>,
+      }
       case 'chats': return {title:'Recent Chats',content:<div className="sheet-list">{journal.chats.length?journal.chats.map(chat=><Row key={chat.id} icon="chat" label={chat.prompt} description={chat.time} arrow onClick={()=>{setChatId(chat.id);close()}}/>):<p>No conversations yet.</p>}</div>}
     }
   }
