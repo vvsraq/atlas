@@ -1,3 +1,4 @@
+import { nutritionLearnHref } from './nutrition/topics'
 import { useState } from 'react'
 import { demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
@@ -36,7 +37,13 @@ export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,o
   meals:Meal[]; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void
 }) {
   return <div className="nutrition screen">
-    <div className="screen-heading"><p>{formatDate(day)}</p><h1>Nutrition</h1></div>
+    <div className="screen-heading nutrition-heading">
+      <div>
+        <p>{formatDate(day)}</p>
+        <h1 tabIndex={-1}>Nutrition</h1>
+      </div>
+      <a className="reference-link nutrition-learn-link" href={nutritionLearnHref}>Learn</a>
+    </div>
     <Calendar day={day} change={setDay}/>
     <button className="panel intake" onClick={()=>go('calories')}><span><small>Today’s Intake</small><strong>{fmt(totals.calories)} kcal</strong>{goals.calories>0 && <span>/ {fmt(goals.calories)} kcal</span>}</span>
       <Ring value={percent(totals.calories,goals.calories)} size={60} stroke={6}><b>{goals.calories>0?percent(totals.calories,goals.calories)+'%':<Icon name="nutrition"/>}</b></Ring>

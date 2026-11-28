@@ -406,3 +406,10 @@ main { min-width: 0; }
 .training-table tbody th {
   font-weight: normal;
 }
+
+.nutrition-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nutrition-learn-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+.nutrition-disclaimer { padding: 12px 14px; color: #e7dfff; font-size: 14px; line-height: 1.5; }
+.nutrition-category { padding: 12px 14px 5px; font-size: 15px; }
+.nutrition-learn .row-label { padding: 8px 0; font-size: 14px; }
+.nutrition-learn .row-label small { font-size: 12px; line-height: 1.35; }

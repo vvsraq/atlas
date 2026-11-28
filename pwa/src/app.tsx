@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { NutritionLearn } from './NutritionLearn'
 import { Training } from './Training'
 import { trainingReturnHref } from './training/reference'
 import { Anatomy } from './Anatomy'
@@ -25,6 +26,7 @@ const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'')
   const screen=hash.split(/[/?]/)[0]
   if(screen==='library'||screen==='anatomy'||screen==='training')return hash
+  if (/^nutrition\/learn(?:[/?]|$)/.test(hash)) return hash
   return screen==='home'?'':screen
 }
 const link=(route:string)=>'#/'+route
@@ -56,6 +58,7 @@ export function App() {
   const [screen, section = '', entry = '', ...remainder] = path.split('/')
   const extraPath = remainder.some(Boolean) || (screen === 'library' && Boolean(entry))
   const current = known.has(screen) && !extraPath ? screen : 'missing'
+  const learning = current === 'nutrition' && section === 'learn'
   const trainingBack = trainingReturnHref(params.get('from'))
   const groupParam = params.get('group') ?? ''
   const anatomyGroup = Object.hasOwn(muscleLabels, groupParam) ? groupParam as Muscle : ''
@@ -64,10 +67,11 @@ export function App() {
   useEffect(() => {
     const from = previousRoute.current
     previousRoute.current = route
-    if (from !== route && ['anatomy', 'library', 'training', 'workouts'].includes(current)) {
+    const returnToNutrition = current === 'nutrition' && from.startsWith('nutrition/learn')
+    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts'].includes(current))) {
       mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
-  }, [current, route])
+  }, [current, learning, route])
 
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
   const active=current==='steps'||current==='calories'?'':(current==='library'||current==='anatomy'||current==='training')?'workouts':current
@@ -402,7 +406,7 @@ export function App() {
     </div></header>
     <main ref={mainRef}>
       {current==='' && <Home {...dashboard} name={person.name} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
-      {current==='nutrition' && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
+      {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
@@ -434,6 +438,7 @@ export function App() {
       </div>}
       {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
       {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack}/>}
+      <NutritionLearn active={learning} id={entry} />
       <Training active={current === 'training'} tab={section} id={entry}/>
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>
