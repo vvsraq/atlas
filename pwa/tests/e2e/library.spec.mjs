@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
@@ -22,6 +23,7 @@ test('search, filters, and a detail open from Workouts', async ({ page }) => {
   await face.click()
   await expect(page.getByRole('heading', { name: 'Face pull', exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'How to' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByText('More details', { exact: true }).click()
   await expect(page.getByRole('list', { name: 'Common mistakes' }).getByRole('listitem')).toHaveCount(2)
   await expect(page.getByRole('article', { name: 'Face pull' })).toContainText('Cable cues follow')
   await expect(page.getByText('Shoulder external rotation')).toBeVisible()
@@ -38,7 +40,7 @@ test('a picked library suggestion counts in coverage after save', async ({ page 
   await button(page, 'Demo data').click()
   await button(dialog(page), 'Open My Journal').click()
   await expect(dialog(page)).toBeHidden()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
 
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Library suggestion workout')
@@ -48,7 +50,7 @@ test('a picked library suggestion counts in coverage after save', async ({ page 
   await expect(exercise).toHaveValue('Face pull')
   await editor.getByLabel('Reps', { exact: true }).first().fill('12')
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('20')
-  await button(editor, 'Save Workout').click()
+  await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
 
   await nav(page, 'Progress').click()

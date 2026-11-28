@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   categoryNotes,
+  exerciseCatalog,
   equipmentLabels,
   libraryDisclaimer,
   muscleLabels,
@@ -26,8 +27,10 @@ function resolveExercise(path: string) {
   }
 }
 
-export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
+export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack, detailed, addToWorkout }: {
   exercisePath: string
+  detailed: boolean
+  addToWorkout: (exercise: string) => void
   anatomyBack?: string
   trainingBack?: string
 }) {
@@ -57,53 +60,59 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
           <h1 tabIndex={-1}>{selected.name}</h1>
         </div>
         <article key={selected.name} className="panel library-detail" aria-label={selected.name}>
-          <p className="form-note">{equipmentLabels[selected.equipment]}</p>
-          <h2>Muscles</h2>
-          <p><strong>Primary</strong> · <MuscleGroups groups={selected.primary} /></p>
-          <p><strong>Secondary</strong> · <MuscleGroups groups={selected.secondary} /></p>
-          {anatomyMuscles.length > 0 && (
-            <>
-              <p className="form-note">Related Anatomy entries</p>
-              <ul>
-                {anatomyMuscles.map(item => (
-                  <li key={item.id}><a className="reference-link" href={muscleHref(item.id)}>{item.name}</a></li>
-                ))}
-              </ul>
-            </>
-          )}
-          <h2>Joint actions</h2>
-          <ul>
-            {selected.actions.map(item => (
-              <li key={item}><a className="reference-link" href={actionHref(item)}>{jointActionLabels[item]}</a></li>
-            ))}
-          </ul>
+          <dl className="library-facts">
+            <div><dt>Primary muscles</dt><dd><MuscleGroups groups={selected.primary} /></dd></div>
+            <div><dt>Equipment</dt><dd>{equipmentLabels[selected.equipment]}</dd></div>
+          </dl>
           <h2>How to</h2>
           <ol aria-label="How to">
             {selected.cues.map(cue => <li key={cue}>{cue}</li>)}
           </ol>
-          <h2>Common mistakes</h2>
-          <ul aria-label="Common mistakes">
-            {selected.mistakes.map(mistake => <li key={mistake}>{mistake}</li>)}
-          </ul>
-          {selected.aliases.length > 0 && (
-            <>
-              <h2>Also counts as</h2>
-              <p>{selected.aliases.join(', ')}</p>
-            </>
-          )}
-          {relatedSplits.length > 0 && (
-            <>
-              <h2>Used in splits</h2>
-              <ul>
-                {relatedSplits.map(split => (
-                  <li key={split.id}><a className="reference-link" href={splitHref(split.id)}>{split.name}</a></li>
-                ))}
-              </ul>
-            </>
-          )}
-          <h2>Source note</h2>
-          <p className="form-note">{note}</p>
-          <p className="form-note">{libraryDisclaimer}</p>
+          <button className="primary library-add" onClick={() => addToWorkout(selected.name)}>Add to workout</button>
+          <details className="library-more">
+            <summary>More details</summary>
+            <h2>Secondary muscles</h2>
+            <p><MuscleGroups groups={selected.secondary} /></p>
+            {anatomyMuscles.length > 0 && (
+              <>
+                <p className="form-note">Related Anatomy entries</p>
+                <ul>
+                  {anatomyMuscles.map(item => (
+                    <li key={item.id}><a className="reference-link" href={muscleHref(item.id)}>{item.name}</a></li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <h2>Joint actions</h2>
+            <ul>
+              {selected.actions.map(item => (
+                <li key={item}><a className="reference-link" href={actionHref(item)}>{jointActionLabels[item]}</a></li>
+              ))}
+            </ul>
+            <h2>Common mistakes</h2>
+            <ul aria-label="Common mistakes">
+              {selected.mistakes.map(mistake => <li key={mistake}>{mistake}</li>)}
+            </ul>
+            {selected.aliases.length > 0 && (
+              <>
+                <h2>Also counts as</h2>
+                <p>{selected.aliases.join(', ')}</p>
+              </>
+            )}
+            {relatedSplits.length > 0 && (
+              <>
+                <h2>Used in splits</h2>
+                <ul>
+                  {relatedSplits.map(split => (
+                    <li key={split.id}><a className="reference-link" href={splitHref(split.id)}>{split.name}</a></li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <h2>Source note</h2>
+            <p className="form-note">{note}</p>
+            <p className="form-note">{libraryDisclaimer}</p>
+          </details>
         </article>
       </div>
     )
@@ -118,9 +127,6 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
         <h1 tabIndex={-1}>Exercise Library</h1>
       </div>
       {exercisePath && <p className="form-note">Exercise entry unavailable.</p>}
-      <p className="form-note library-note">
-        Search common gym exercises on this device. Logging a library name counts its joint actions in Coverage.
-      </p>
       <div className="library-tools">
         <label>
           Search exercises
@@ -129,10 +135,18 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
             type="search"
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Name, alias, or muscle"
+            placeholder={`Search ${exerciseCatalog.length} exercises`}
             maxLength={80}
           />
         </label>
+        <div className="library-quick-filters" role="group" aria-label="Quick filters">
+          {(['lats', 'chest', 'quads'] as const).map(group => (
+            <button key={group} type="button" aria-pressed={muscle === group}
+              onClick={() => setMuscle(muscle === group ? '' : group)}>
+              {muscleLabels[group]}
+            </button>
+          ))}
+        </div>
         <section className="panel library-filters" aria-label="Exercise filters">
           <label>
             Muscle
@@ -177,7 +191,8 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
             <span className="row-content">
               <span className="row-label">
                 {exercise.name}
-                <small>{equipmentLabels[exercise.equipment]} · {exercise.primary.map(item => muscleLabels[item]).join(', ')}</small>
+                <small>{exercise.primary.map(item => muscleLabels[item]).join(', ')} · {equipmentLabels[exercise.equipment]}</small>
+                {detailed && exercise.aliases.length > 0 && <small>{exercise.aliases[0]}</small>}
               </span>
               <Icon name="right" size={15} />
             </span>

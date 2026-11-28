@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
@@ -10,7 +11,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await button(page, 'Demo data').click()
   await button(dialog(page), 'Open My Journal').click()
   await expect(dialog(page)).toBeHidden()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
 
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Coverage test workout')
@@ -25,7 +26,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await exercises.first().fill('Squat')
   await reps.first().fill('8')
   await weights.first().fill('65')
-  await button(editor, 'Add Set').click()
+  await button(editor, 'Add set').click()
   await exercises.nth(1).fill('Romanian deadlift')
   await reps.nth(1).fill('10')
   await weights.nth(1).fill('45')
@@ -37,8 +38,8 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await expect(coverage).toContainText('The library tracks typical lifting actions.')
   await expect(coverage).toContainText('No tagged sets in finished workouts this week.')
   await nav(page, 'Workouts').click()
-  await button(page, 'Resume Workout').click()
-  await button(dialog(page), 'Save Workout').click()
+  await button(page, 'Resume workout').click()
+  await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeHidden()
 
   await nav(page, 'Progress').click()
@@ -57,7 +58,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await workout.click()
   await button(dialog(page), 'Edit Workout').click()
   await dialog(page).getByLabel('Exercise', { exact: true }).nth(1).fill('Bicep curl')
-  await button(dialog(page), 'Save Workout').click()
+  await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeHidden()
   await nav(page, 'Progress').click()
   await expect(button(coverage, 'Hip extension 1 set')).toBeVisible()
@@ -67,7 +68,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await workout.click()
   await button(dialog(page), 'Edit Workout').click()
   await button(dialog(page), 'Remove set 2').click()
-  await button(dialog(page), 'Save Workout').click()
+  await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeHidden()
   await nav(page, 'Progress').click()
   await page.reload()
@@ -105,18 +106,18 @@ test('a saved workout edit in another tab preserves a removed set and its update
   await button(page, 'Demo data').click()
   await button(dialog(page), 'Open My Journal').click()
   await expect(dialog(page)).toBeHidden()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
 
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Shared test workout')
   await editor.getByLabel('Exercise', { exact: true }).first().fill('Squat')
   await editor.getByLabel('Reps', { exact: true }).first().fill('8')
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('60')
-  await button(editor, 'Add Set').click()
+  await button(editor, 'Add set').click()
   await editor.getByLabel('Exercise', { exact: true }).nth(1).fill('Bicep curl')
   await editor.getByLabel('Reps', { exact: true }).nth(1).fill('10')
   await editor.getByLabel('Weight (lb)', { exact: true }).nth(1).fill('15')
-  await button(editor, 'Save Workout').click()
+  await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
 
   const other = await context.newPage()
@@ -129,11 +130,11 @@ test('a saved workout edit in another tab preserves a removed set and its update
   }
 
   await button(dialog(other), 'Remove set 2').click()
-  await button(dialog(other), 'Save Workout').click()
+  await button(dialog(other), 'Finish workout').click()
   await expect(dialog(other)).toBeHidden()
 
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('65')
-  await button(editor, 'Save Workout').click()
+  await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
   await page.reload()
   await historyRow(page).click()

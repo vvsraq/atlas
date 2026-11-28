@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const heading = (scope, name) => scope.getByRole('heading', { name, exact: true })
@@ -43,13 +44,13 @@ test('a personal meal and its total survive reload and reopening', async ({ page
 
 test('a saved workout and its set survive reopening', async ({ page, context }) => {
   await openMyJournal(page)
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Test session')
   await editor.getByLabel('Exercise', { exact: true }).fill('Test row')
   await editor.getByLabel('Reps', { exact: true }).fill('8')
   await editor.getByLabel('Weight (lb)', { exact: true }).fill('60')
-  await button(editor, 'Save Workout').click()
+  await button(editor, 'Finish workout').click()
   await expect(page.getByRole('button', { name: /^Test session/ })).toBeVisible()
   await page.close()
 

@@ -3,15 +3,15 @@ import {
   IconCheck, IconChevronLeft, IconChevronRight, IconCircle, IconCircleCheck, IconCircleDashed,
   IconDeviceWatch, IconDroplet, IconFlame, IconHome, IconInfoCircle, IconMessageCircle,
   IconMicrophone, IconMoon, IconPencil, IconPlayerPlayFilled, IconPlus, IconSend2, IconSettings,
-  IconShieldCheck, IconShoe, IconSparkles, IconTargetArrow, IconToolsKitchen2, IconTrendingUp,
+  IconSearch, IconShieldCheck, IconShoe, IconSparkles, IconTargetArrow, IconToolsKitchen2, IconTrendingUp,
   IconUserFilled, IconWalk, IconBed, IconBowlSpoon, IconAdjustmentsHorizontal, IconBarbellOff,
   IconHomeFilled, IconBowlFilled, IconSparklesFilled, IconX, IconTrash, IconWeight,
 } from '@tabler/icons-react'
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { dayDate, daysOfWeek, formatNumber, percent, type Goals, type Totals } from './data'
+import { dateKey, dayDate, daysOfWeek, formatNumber, percent, type Goals, type Totals } from './data'
 
 const icons = {
-  home:IconHome, homeFilled:IconHomeFilled, workouts:IconBarbell, nutrition:IconBowlSpoon,
+  search:IconSearch, home:IconHome, homeFilled:IconHomeFilled, workouts:IconBarbell, nutrition:IconBowlSpoon,
   nutritionFilled:IconBowlFilled, progress:IconChartBarPopular, alfred:IconSparkles,
   alfredFilled:IconSparklesFilled, profile:IconUserFilled, bell:IconBell, settings:IconSettings,
   right:IconChevronRight, left:IconChevronLeft, play:IconPlayerPlayFilled,
@@ -19,7 +19,7 @@ const icons = {
   circle:IconCircle, checkCircle:IconCircleCheck, dashed:IconCircleDashed, walk:IconWalk,
   goal:IconTargetArrow, food:IconToolsKitchen2, info:IconInfoCircle, calendar:IconCalendar,
   camera:IconCamera, edit:IconPencil, shoe:IconShoe, trend:IconTrendingUp, sliders:IconAdjustmentsHorizontal,
-  apple:IconApple, watch:IconDeviceWatch, shield:IconShieldCheck, moon:IconMoon, chat:IconMessageCircle,
+  apple:IconApple, watch:IconDeviceWatch, shield:IconSearch, IconShieldCheck, moon:IconMoon, chat:IconMessageCircle,
   mic:IconMicrophone, send:IconSend2, plus:IconPlus, x:IconX, trash:IconTrash,
   check:IconCheck, activity:IconActivity, rest:IconBarbellOff, weight:IconWeight,
 }
@@ -47,7 +47,7 @@ export function Icon({name, size=20}: {name:Glyph;size?:number}) {
 }
 export const asset = (name: string) => import.meta.env.BASE_URL + 'assets/' + name
 
-export function Ring({value,size,stroke,children,variant='lavender'}:{value:number;size:number;stroke:number;children?:ReactNode;variant?:string}) {
+export function Ring({value,size,stroke,children,variant='standard'}:{value:number;size:number;stroke:number;children?:ReactNode;variant?:string}) {
   const arcId=useId()
   const radius = (size-stroke)/2
   const length = 2*Math.PI*radius
@@ -61,11 +61,25 @@ export function Ring({value,size,stroke,children,variant='lavender'}:{value:numb
   </div>
 }
 
-export function Calendar({day,change}:{day:string;change:(value:string)=>void}) {
+export function Calendar({ day, change, showPlan, plannedDays = [] }: {
+  day: string
+  change: (value: string) => void
+  showPlan?: boolean
+  plannedDays?: readonly number[]
+}) {
+  const today = dateKey()
   return <div className="calendar" aria-label="Week">
-    {daysOfWeek(day).map(key => <button type="button" key={key} aria-pressed={day===key} onClick={()=>change(key)}>
-      <span>{dayDate(key).toLocaleDateString('en-US',{weekday:'short'})}</span><strong>{dayDate(key).getDate()}</strong>
-    </button>)}
+    {daysOfWeek(day).map(key => {
+      const date = dayDate(key)
+      const weekday = date.toLocaleDateString('en-US', { weekday: 'short' })
+      const status = plannedDays.includes((date.getDay() + 6) % 7) ? 'Train'
+        : key === today ? 'Today' : plannedDays.length ? 'Rest' : 'Open'
+      return <button type="button" key={key} aria-pressed={day === key} onClick={() => change(key)}
+        aria-label={`${weekday} ${date.getDate()}`} aria-current={key === today ? 'date' : undefined}>
+        <span>{weekday}</span><strong>{date.getDate()}</strong>
+        {showPlan && <small>{status}</small>}
+      </button>
+    })}
   </div>
 }
 export function SectionTitle({title,action,onClick,icon}:{title:string;action?:string;onClick?:()=>void;icon?:Glyph}) {
@@ -80,7 +94,7 @@ export function Row({icon,label,description,end,onClick,href,arrow=false}:{icon:
 export function Metric({name,icon,value,target,unit='',onClick,large=false}:{name:string;icon:Glyph;value:number;target:number;unit?:string;onClick:()=>void;large?:boolean}) {
   return <button type="button" className={'panel metric '+(large?'metric-large':'')} onClick={onClick}>
     <span className="metric-text"><small><Icon name={icon} size={large?16:14}/>{name}</small><strong>{formatNumber(value)}{unit && ' '+unit}</strong>{target>0 && <span>/ {formatNumber(target)}{unit && ' '+unit}</span>}</span>
-    <Ring value={percent(value,target)} size={large?39:24} stroke={large?4:2.6} variant={large?'lavender':'macro-ring'}/>
+    <Ring value={percent(value,target)} size={large?39:24} stroke={large?4:2.6} variant={large?'standard':'macro-ring'}/>
   </button>
 }
 export const macros = [{key:'protein',title:'Protein'},{key:'carbs',title:'Carbs'},{key:'fat',title:'Fats'}] as const

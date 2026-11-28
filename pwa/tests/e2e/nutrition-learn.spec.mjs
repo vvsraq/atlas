@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 const title = (page, name) => page.getByRole('heading', { level: 1, name, exact: true })
 const notice = 'General education, not medical or dietary advice. Talk to a doctor or registered dietitian for personal guidance.'

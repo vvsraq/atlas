@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 for (const reducedMotion of ['reduce', 'no-preference']) {
   test.describe(reducedMotion, () => {
@@ -31,9 +32,9 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
         }
       })
       await page.goto('./')
-      await page.getByRole('button', { name: 'Start Workout', exact: true }).click()
+      await page.getByRole('button', { name: 'Start workout', exact: true }).click()
       const editor = page.getByRole('dialog')
-      await editor.getByRole('button', { name: 'Add Set', exact: true }).click()
+      await editor.getByRole('button', { name: 'Add set', exact: true }).click()
       const row = editor.getByRole('group', { name: 'Set 2', exact: true })
       await row.getByLabel('Exercise', { exact: true }).fill('Synthetic row')
       await row.getByLabel('Reps', { exact: true }).fill('8')

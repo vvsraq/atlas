@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { InterfaceSettingsScreen, Onboarding } from './Onboarding'
+import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, type InterfaceSettings } from './interfaceSettings'
+import { personalRecords } from './workoutRecords'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
 import { NutritionLearn } from './NutritionLearn'
 import { nutritionTopicReturnHref } from './nutrition/topics'
@@ -21,8 +24,14 @@ import { Icon, Row, SectionTitle, type Glyph } from './scene'
 import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
-const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
-const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training'])
+const tabs = [
+  {route:'',label:'Home',icon:'home'},
+  {route:'workouts',label:'Workouts',icon:'workouts'},
+  {route:'library',label:'Library',icon:'search'},
+  {route:'settings',label:'You',icon:'profile'},
+] as const
+const journalLinks = [{route:'nutrition',label:'Nutrition'},{route:'progress',label:'Progress'},{route:'alfred',label:'Alfred'}] as const
+const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training','settings'])
 const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'')
   const screen=hash.split(/[/?]/)[0]
@@ -38,11 +47,15 @@ export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
   const sessionBase=useRef(loadSessions(localStorage))
+  const [settings, setSettings] = useState(() => loadInterfaceSettings(localStorage))
+  const [setup, setSetup] = useState<'first' | 'redo' | null>(() =>
+    !settings.setupDone && !hasExistingJournal(state) && !sessions.personal && !sessions.sample ? 'first' : null)
+  const detailed = settings.mode === modes[1]
   const [route,setRoute]=useState(getRoute)
   const [today, setToday] = useState(dateKey)
   const [pickedDay, setPickedDay] = useState<string>()
   const day = pickedDay ?? (state.demo ? demoDay : today)
-  const [modal,setModal]=useState<Modal|undefined>(()=>activeSession(loadSessions(localStorage),loadState(localStorage).demo)?{kind:'session',resumed:true}:undefined)
+  const [modal,setModal]=useState<Modal|undefined>()
   const [prompt,setPrompt]=useState('')
   const [chatId,setChatId]=useState('')
   const sending=useRef(false)
@@ -69,13 +82,13 @@ export function App() {
     const from = previousRoute.current
     previousRoute.current = route
     const returnToNutrition = current === 'nutrition' && from.startsWith('nutrition/learn')
-    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts'].includes(current))) {
+    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts', 'settings'].includes(current))) {
       mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
   }, [current, learning, route])
 
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
-  const active=current==='steps'||current==='calories'?'':(current==='library'||current==='anatomy'||current==='training')?'workouts':current
+  const active = ['steps', 'calories'].includes(current) ? '' : ['anatomy', 'training'].includes(current) ? 'workouts' : current === 'profile' ? 'settings' : current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
     setModal({kind})
@@ -87,6 +100,12 @@ export function App() {
     const changed=()=>{setRoute(getRoute());setModal(undefined);window.scrollTo(0,0)}
     window.addEventListener('hashchange',changed)
     const updateJournal=(event:StorageEvent)=>{
+      if (event.key === interfaceSettingsKey) {
+        const updated = loadInterfaceSettings(localStorage)
+        setSettings(updated)
+        if (updated.setupDone) setSetup(current => current === 'first' ? null : current)
+        return
+      }
       if(event.key===sessionKey){setSessions(loadSessions(localStorage));return}
       if(event.key!==storageKey)return
       const updated=loadState(localStorage)
@@ -140,6 +159,40 @@ export function App() {
     const timer=window.setTimeout(()=>setNotice(''),2200)
     return ()=>window.clearTimeout(timer)
   },[notice])
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const media = window.matchMedia('(prefers-color-scheme: light)')
+    const applyTheme = () => {
+      const light = settings.theme === 'Light' || (settings.theme === 'System' && media.matches)
+      root.dataset.theme = light ? 'light' : 'dark'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#FFFFFF' : '#000000')
+    }
+    applyTheme()
+    media.addEventListener('change', applyTheme)
+    return () => media.removeEventListener('change', applyTheme)
+  }, [settings.theme])
+
+  function saveSettings(patch: Partial<InterfaceSettings>) {
+    try {
+      const next = { ...loadInterfaceSettings(localStorage), ...patch }
+      localStorage.setItem(interfaceSettingsKey, JSON.stringify(next))
+      setSettings(next)
+      setStorageError('')
+      return true
+    } catch {
+      setStorageError('Settings could not be saved. Check this browser’s storage and try again.')
+      return false
+    }
+  }
+
+  async function finishSetup(patch: Partial<InterfaceSettings>, start?: boolean) {
+    if (setup === 'first' && !await persist(latest => ({ ...latest, demo: false }))) return
+    if (!saveSettings(patch)) return
+    window.scrollTo(0, 0)
+    setSetup(null)
+    if (start) startOrResume({ demo: setup === 'first' ? false : state.demo, plan: plannedWeek({ ...settings, ...patch })[0] })
+  }
 
   function go(next:string) {
     close()
@@ -210,21 +263,35 @@ export function App() {
       return undefined
     }
   }
-  function startOrResume() {
+  function startOrResume({ exercise, demo = state.demo, plan }: {
+    exercise?: string
+    demo?: boolean
+    plan?: ReturnType<typeof nextPlannedWorkout>
+  } = {}) {
     const currentDay = dateKey()
+    const draftDay = pickedDay ?? (demo ? demoDay : currentDay)
     setToday(currentDay)
-    if (activeSession(sessions, state.demo)) {
+    const stored = activeSession(loadSessions(localStorage), demo)
+    if (stored) {
+      if (exercise) {
+        const sets = stored.sets
+        const next = { id: uid(), exercise, reps: 0, weight: null }
+        if (!writeSession(demo, { ...stored, sets: sets.length === 1 && !sets[0].exercise.trim()
+          ? [{ ...next, id: sets[0].id }] : [...sets, next] })) return
+      }
       setModal({ kind: 'session', resumed: true })
       return
     }
 
+    const planned = demo ? undefined : plan ?? nextPlannedWorkout(settings, draftDay)
+    const exercises = exercise ? [exercise] : planned?.exercises.length ? planned.exercises : [demo ? 'Lat pulldown' : '']
     const draft: DraftWorkout = {
       id: uid(),
-      day: pickedDay ?? (state.demo ? demoDay : currentDay),
-      name: state.demo ? 'Torso' : '',
-      sets: [{ id: uid(), exercise: state.demo ? 'Lat pulldown' : '', reps: 0, weight: 0 }],
+      day: draftDay,
+      name: exercise ? exercise : demo ? 'Torso' : planned?.name ?? '',
+      sets: exercises.map(name => ({ id: uid(), exercise: name, reps: 0, weight: demo ? 0 : null })),
     }
-    if (writeSession(state.demo, draft)) setModal({ kind: 'session' })
+    if (writeSession(demo, draft)) setModal({ kind: 'session' })
   }
   async function finishSession(entry: DraftWorkout) {
     const demo = state.demo
@@ -331,7 +398,8 @@ export function App() {
   const workoutHistory=[...journal.workouts].reverse().sort((a,b)=>b.day.localeCompare(a.day))
   const coverage = current === 'progress' ? getJointActionCoverage(workoutHistory, day) : undefined
   const openSession=activeSession(sessions,state.demo)
-  const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).length}:null
+  const nextPlan = state.demo ? undefined : nextPlannedWorkout(settings, day)
+  const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).filter(set => set.reps > 0 && set.weight !== null).length}:null
 
   function renderModal():{title:string;content:ReactNode}|undefined {
     if(!modal)return
@@ -347,7 +415,7 @@ export function App() {
       case 'session': {
         const draft=activeSession(sessions,state.demo)
         if(!draft)return
-        return {title:modal.resumed?'Resume Workout':'Start Workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
+        return {title:modal.resumed?'Resume workout':'Start workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} detailed={detailed} history={journal.workouts} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
       case 'workout': {
@@ -358,6 +426,8 @@ export function App() {
             <WorkoutForm
               day={workout.day}
               demo={state.demo}
+              detailed={detailed}
+              history={journal.workouts}
               workout={workout}
               onSave={entry => editSavedWorkout(workout, entry)}
             />
@@ -377,7 +447,19 @@ export function App() {
           ),
         }
       }
-      case 'workout-detail': return {title:workout!.name,content:<><p className="sheet-copy">{formatDate(workout!.day)}</p><div className="sheet-list">{workout!.sets.map(set=><Row key={set.id} icon="workouts" label={set.exercise} end={`${set.reps} reps · ${fmt(set.weight)} lb`}/>)}</div><button className="primary" onClick={()=>setModal({kind:'workout',workout})}>Edit Workout</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-workout',workout})}>Delete Workout</button></>}
+      case 'workout-detail': {
+        const records = detailed ? personalRecords(workout!, journal.workouts) : undefined
+        return { title: workout!.name, content: <>
+          <p className="sheet-copy">{formatDate(workout!.day)}</p>
+          <div className="sheet-list">{workout!.sets.map(set => (
+            <Row key={set.id} icon="workouts" label={set.exercise}
+              description={detailed && set.rir !== undefined ? `${set.rir} reps left` : undefined}
+              end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <span className="pr-tag">PR</span>}</>} />
+          ))}</div>
+          <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
+          <button className="secondary danger" onClick={() => setModal({ kind: 'delete-workout', workout })}>Delete Workout</button>
+        </> }
+      }
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
@@ -389,7 +471,7 @@ export function App() {
       case 'privacy': return {
         title:'Privacy & Account',
         content:<>
-          <p className="sheet-copy">Entries stay in this browser on this device. Alfred summaries run locally.</p>
+          <p className="sheet-copy">Your entries and Alfred summaries stay on this device.</p>
           <JournalBackup readJournal={()=>loadState(localStorage)} onRestore={restoreBackup}/>
           <button className="secondary" onClick={()=>action('mode')}>{state.demo?'Open My Journal':'Open Demo'}</button>
           <small className="build-label">Build {build}</small>
@@ -399,21 +481,33 @@ export function App() {
     }
   }
 
+  if (setup) return <main className="app setup-shell">
+    <Onboarding settings={settings} finish={(patch, start) => { void finishSetup(patch, start) }}
+      cancel={setup === 'redo' ? () => setSetup(null) : undefined} />
+    {storageError && <p className="toast error" role="alert">{storageError}</p>}
+  </main>
+
   const sheet=renderModal()
   return <div className={'app '+(current==='alfred'?'alfred-shell':'')} data-route={current||'home'} data-build={build}>
     <header className="top"><a className="wordmark" href={link('')} aria-label="Atlas.OS Home">atlas.os</a><div>
       <button aria-label="Notifications" className="icon-button" onClick={()=>action('notifications')}><Icon name="bell" size={21}/></button>
-      <a aria-label="Profile and settings" className="icon-button" href={link('profile')}><Icon name="settings" size={21}/></a>
+      <a aria-label="Profile and settings" className="icon-button" href={link('settings')}><Icon name="settings" size={21}/></a>
     </div></header>
+    <nav className="journal-nav" aria-label="Journal tools">
+      {journalLinks.map(item => <a key={item.route} aria-current={current === item.route ? 'page' : undefined}
+        href={link(item.route)} onClick={() => { if (item.route === 'alfred') setChatId('') }}>{item.label}</a>)}
+    </nav>
     <main ref={mainRef}>
-      {current==='' && <Home {...dashboard} name={person.name} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
+      {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
+      {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
+        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} switchJournal={() => action('mode')} />}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
       {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Workouts</h1></div>
-        <section className="panel training"><div className="training-link"><span>{sessionCard?'In progress':state.demo?'Today’s Training':'Training'}</span><strong>{sessionCard?sessionCard.name.trim()||'Workout':state.demo?'Torso':'Start a Workout'}</strong><small>{sessionCard?sessionCard.logged?sessionCard.logged+' set'+(sessionCard.logged===1?'':'s')+' logged':'No sets logged yet':state.demo?'Back • Shoulders • Chest':'Record exercises and sets'}</small></div><button className={sessionCard?'start resume':'start'} onClick={()=>action('workout')}><Icon name="play" size={15}/>{sessionCard?'Resume Workout':'Start Workout'}</button></section>
+        <section className="panel training"><div className="training-link"><span>{sessionCard?'In progress':state.demo?'Today’s Training':'Training'}</span><strong>{sessionCard?sessionCard.name.trim()||'Workout':state.demo?'Torso':'Start a Workout'}</strong><small>{sessionCard?sessionCard.logged?sessionCard.logged+' set'+(sessionCard.logged===1?'':'s')+' logged':'No sets logged yet':state.demo?'Back • Shoulders • Chest':'Record exercises and sets'}</small></div><button className={sessionCard?'start resume':'start'} onClick={()=>action('workout')}><Icon name="play" size={15}/>{sessionCard?'Resume workout':'Start workout'}</button></section>
         <section className="panel list">
           <Row icon="workouts" label="Exercise Library" arrow href="#/library"/>
           <Row icon="activity" label="Anatomy" arrow href="#/anatomy"/>
@@ -437,7 +531,7 @@ export function App() {
         )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
+      {current==='library' && <ExerciseLibrary exercisePath={section} detailed={detailed} addToWorkout={exercise => startOrResume({ exercise })} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
       {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack}/>}
       <NutritionLearn active={learning} id={entry} />
       <Training
@@ -452,11 +546,10 @@ export function App() {
     </main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>
     <nav className="bottom" aria-label="Main navigation">
-      {tabs.map(tab=>{
-        const item=tab.route==='alfred'&&current==='profile'?{route:'profile',label:'Profile',icon:'profile'} as const:tab
+      {tabs.map(item=>{
         const selected=active===item.route
         const variant:Glyph=selected&&['home','nutrition','alfred'].includes(item.icon)?item.icon+'Filled' as Glyph:item.icon
-        return <a key={item.route} href={link(item.route)} aria-current={selected?'page':undefined} onClick={()=>{if(item.route==='alfred')setChatId('')}}><Icon name={variant} size={20}/><span>{item.label}</span></a>
+        return <a key={item.route} href={link(item.route)} aria-current={selected?'page':undefined}><Icon name={variant} size={20}/><span>{item.label}</span></a>
       })}
     </nav>
     {notice && <div className="toast" role="status">{notice}</div>}

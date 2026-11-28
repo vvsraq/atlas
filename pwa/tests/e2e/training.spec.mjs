@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { test } from './fixtures.mjs'
 
 const title = (page, name) => page.getByRole('heading', { level: 1, name, exact: true })
 
@@ -24,6 +25,7 @@ test('search and filter splits and follow exercise and anatomy links', async ({ 
 
   await page.getByRole('link', { name: 'Dumbbell bench press', exact: true }).first().click()
   await expect(title(page, 'Dumbbell bench press')).toBeVisible()
+  await page.getByText('More details', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Used in splits' })).toBeVisible()
   await page.getByRole('link', { name, exact: true }).click()
   await expect(title(page, name)).toBeFocused()
