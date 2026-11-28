@@ -12,6 +12,11 @@
   --top-safe: env(safe-area-inset-top, 0px);
   --bottom-safe: env(safe-area-inset-bottom, 0px);
   --keyboard: 0px;
+  --dur-fast: 120ms;
+  --dur-med: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 300px; }
@@ -284,7 +289,6 @@ main { min-width: 0; }
   .composer { margin-inline:0; }
 }
 @media (min-width: 540px) { .app { border-inline:1px solid #141418; } }
-@media (prefers-reduced-motion: no-preference) { button, a { transition:background-color .15s ease, color .15s ease; } }
 
 @supports (height: 100dvh) {
   :root[data-keyboard=true] .app:has(.composer:focus-within) { padding-bottom:calc(var(--nav) + var(--bottom-safe) + var(--keyboard)); }
@@ -414,3 +418,73 @@ main { min-width: 0; }
 .nutrition-learn .row-label { padding: 8px 0; font-size: 14px; }
 .nutrition-learn .row-label small { font-size: 12px; line-height: 1.35; }
 .nutrition-reset { min-height: 44px; padding: 8px 12px; color: #c6ccff; }
+
+.workout-set { position: relative; }
+.set-saved-check {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 9px;
+  color: #c6bdff;
+  pointer-events: none;
+}
+.set-saved-wash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ae9bff29;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:enabled, a.row, .reference-tabs a, .bottom a svg) {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  :where(button:enabled:active, a.row:active, .reference-tabs a:active, .bottom a:active svg) {
+    transform: scale(.97);
+  }
+  .library-detail { animation: detail-enter var(--dur-med) var(--ease-out); }
+  .list > .row:nth-child(-n+8 of .row), .sheet-list > .row:nth-child(-n+8 of .row) {
+    animation: row-enter var(--dur-med) var(--ease-out) var(--row-delay, 0ms) backwards;
+  }
+  .row:nth-child(2 of .row) { --row-delay: 12ms; }
+  .row:nth-child(3 of .row) { --row-delay: 24ms; }
+  .row:nth-child(4 of .row) { --row-delay: 36ms; }
+  .row:nth-child(5 of .row) { --row-delay: 48ms; }
+  .row:nth-child(6 of .row) { --row-delay: 60ms; }
+  .row:nth-child(7 of .row) { --row-delay: 72ms; }
+  .row:nth-child(8 of .row) { --row-delay: 84ms; }
+  .sheet[open] { animation: sheet-enter var(--dur-slow) var(--ease-out); }
+  .sheet[open]::backdrop { animation: backdrop-enter var(--dur-med) var(--ease-out); }
+  .set-saved-check { animation: check-pop var(--dur-med) var(--ease-spring); }
+  .set-saved-wash { animation: wash-out var(--dur-slow) var(--ease-out); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-saved-wash { animation: wash-out 80ms ease-out; }
+}
+
+@keyframes detail-enter {
+  from { transform: translateX(8px); opacity: .65; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes row-enter {
+  from { opacity: .6; }
+  to { opacity: 1; }
+}
+@keyframes sheet-enter {
+  from { transform: translateY(18px); opacity: .65; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes check-pop {
+  from { transform: scale(.65); opacity: .5; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes wash-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}

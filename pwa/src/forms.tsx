@@ -60,7 +60,7 @@ const weightValue=(value:string):number|null=>{
 }
 const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.day,name:workout.name,sets:workout.sets})
 export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
-  day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>void;onDiscard?:()=>void
+  day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
 }) {
   const libraryId = useId()
   const [focusedSet,setFocusedSet]=useState<string|null>(null)
@@ -70,6 +70,8 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   const [epoch,setEpoch]=useState(0)
   const [id]=useState(()=>workout?.id??uid())
   const latest=useRef({name,sets})
+  const pendingFeedback = useRef(new Set<string>())
+  const [savedSet, setSavedSet] = useState<{ id: string; version: number }>()
   const [echo,setEcho]=useState<DraftWorkout>(()=>({id,day:workout?.day??day,name,sets}))
   if(onDraft && workout && !sameDraft(asDraft(workout),echo)){
     const next=asDraft(workout)
@@ -85,11 +87,23 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
     setEcho(next)
     setName(nextName)
     setSets(nextSets)
-    onDraft?.(next)
+    return onDraft?.(next)
   }
   const changeSet=(setId:string,patch:Partial<DraftSet>)=>{
     const current=latest.current
-    publish(current.name,current.sets.map(item=>item.id===setId?{...item,...patch}:item))
+    const saved = publish(current.name,current.sets.map(item=>item.id===setId?{...item,...patch}:item))
+    if (saved?.id === id && saved.sets.some(set => set.id === setId)) {
+      pendingFeedback.current.add(setId)
+    } else {
+      pendingFeedback.current.delete(setId)
+    }
+  }
+  const acknowledgeSet = (setId: string) => {
+    setSavedSet(previous => ({ id: setId, version: (previous?.version ?? 0) + 1 }))
+    if (typeof navigator.vibrate === 'function' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      navigator.vibrate(10)
+    }
   }
   return <form onSubmit={event=>{
     event.preventDefault()
@@ -109,8 +123,24 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
     {sets.map((set,index)=>{
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
-      return <fieldset key={set.id+'-'+epoch}>
+      return <fieldset
+        key={set.id+'-'+epoch}
+        className="workout-set"
+        onBlur={event => {
+          if (event.currentTarget.contains(event.relatedTarget)) return
+          if (!pendingFeedback.current.delete(set.id)) return
+          if (event.currentTarget.querySelector('input:invalid')) return
+          if (!latest.current.sets.find(item => item.id === set.id)?.exercise.trim()) return
+          acknowledgeSet(set.id)
+        }}
+      >
       <legend>Set {index+1}</legend>
+      {savedSet?.id === set.id && (
+        <span className="set-saved-check" key={savedSet.version} role="status" aria-label="Set saved">
+          <Icon name="check" size={15} />
+        </span>
+      )}
+      {savedSet?.id === set.id && <span className="set-saved-wash" key={'wash-' + savedSet.version} aria-hidden="true" />}
       <div>
         <label>Exercise<input name={set.id+'-exercise'} list={libraryId} value={set.exercise} aria-autocomplete="list" aria-expanded={open&&ideas.length>0} onFocus={()=>setFocusedSet(set.id)} onBlur={()=>window.setTimeout(()=>setFocusedSet(current=>current===set.id?null:current),150)} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
         {open && <div className="suggestion-list" role="listbox" aria-label="Exercise suggestions">

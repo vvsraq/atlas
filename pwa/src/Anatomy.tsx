@@ -134,7 +134,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail action={action} trainingBack={trainingBack} /> : (
+      {muscle ? <MuscleDetail key={muscle.id} muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail key={action.id} action={action} trainingBack={trainingBack} /> : (
         <>
           <div className="detail-title">
             <a className="back" href={trainingBack ?? '#/workouts'} aria-label={trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>

@@ -55,7 +55,7 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
           </a>
           <h1 tabIndex={-1}>{selected.name}</h1>
         </div>
-        <article className="panel library-detail" aria-label={selected.name}>
+        <article key={selected.name} className="panel library-detail" aria-label={selected.name}>
           <p className="form-note">{equipmentLabels[selected.equipment]}</p>
           <h2>Muscles</h2>
           <p><strong>Primary</strong> · <MuscleGroups groups={selected.primary} /></p>

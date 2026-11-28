@@ -179,7 +179,7 @@ export function Training({ active, tab, id, nutritionBack }: { active: boolean; 
   if (split || principle) {
     return (
       <div className="screen connecting exercise-library">
-        {split ? <SplitDetail split={split} /> : principle && <PrincipleDetail item={principle} nutritionBack={nutritionBack} />}
+        {split ? <SplitDetail key={split.id} split={split} /> : principle && <PrincipleDetail key={principle.id} item={principle} nutritionBack={nutritionBack} />}
       </div>
     )
   }
