@@ -295,3 +295,7 @@ main { min-width: 0; }
 .journal-backup h3,.backup-summary { margin:0; }
 .backup-summary { padding-left:1.25rem; color:var(--muted); font-size:13px; }
 .journal-backup :disabled { opacity:.55; }
+
+.joint-action-coverage .form-note { margin-block: 3px 7px; }
+.joint-action-coverage .row { min-height: 44px; }
+.joint-action-coverage .row-end { white-space: nowrap; }

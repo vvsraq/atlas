@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
+import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
 import { JournalBackup } from './JournalBackup'
 import {
   dateKey, demoDay, demoGoals, demoProfile, formatDate, formatNumber as fmt, loadState, mealTotals,
@@ -19,7 +21,7 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
+type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -226,6 +228,7 @@ export function App() {
   const openMeal=(meal:Meal)=>setModal({kind:'meal-detail',meal})
   const openWorkout=(workout:Workout)=>setModal({kind:'workout-detail',workout})
   const workoutHistory=[...journal.workouts].reverse().sort((a,b)=>b.day.localeCompare(a.day))
+  const coverage = current === 'progress' ? getJointActionCoverage(workoutHistory, day) : undefined
   const openSession=activeSession(sessions,state.demo)
   const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).length}:null
 
@@ -247,6 +250,11 @@ export function App() {
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
       case 'workout': return {title:'Edit Workout',content:<WorkoutForm day={workout?.day??day} demo={state.demo} workout={workout} onSave={async entry=>{if(await saveJournal(latest=>({workouts:saveEntry(latest.workouts,entry)}),'Workout saved'))go('workouts')}}/>}
+      case 'joint-action': {
+        const movement = modal.movement!
+        const sets = coverage?.movements.find(([action]) => action === movement)?.[1] ?? []
+        return { title: jointActionLabels[movement], content: <JointActionSets sets={sets} /> }
+      }
       case 'workout-detail': return {title:workout!.name,content:<><p className="sheet-copy">{formatDate(workout!.day)}</p><div className="sheet-list">{workout!.sets.map(set=><Row key={set.id} icon="workouts" label={set.exercise} end={`${set.reps} reps · ${fmt(set.weight)} lb`}/>)}</div><button className="primary" onClick={()=>setModal({kind:'workout',workout})}>Edit Workout</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-workout',workout})}>Delete Workout</button></>}
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
@@ -294,6 +302,12 @@ export function App() {
           <Row icon="sleep" label="Sleep" end={log.sleep===undefined?'—':fmt(log.sleep)+' hr'} arrow onClick={()=>action('sleep')}/>
           <Row icon="water" label="Hydration" end={log.water===undefined?'—':fmt(log.water)+' gal'} arrow onClick={()=>action('water')}/>
         </section>
+        {coverage && (
+          <JointActionCoverage
+            coverage={coverage}
+            onOpen={movement => setModal({ kind: 'joint-action', movement })}
+          />
+        )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
