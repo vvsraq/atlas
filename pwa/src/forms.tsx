@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
-import { exerciseLibrary } from './jointActions'
+import { ExerciseNameField } from './ExerciseNameField'
 import { Icon } from './scene'
 import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
@@ -60,7 +60,6 @@ const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.d
 export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>void;onDiscard?:()=>void
 }) {
-  const libraryId = useId()
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
   const [error,setError]=useState('')
@@ -100,12 +99,9 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
     {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}
-    <datalist id={libraryId}>
-      {exerciseLibrary.map(({ name }) => <option key={name} value={name} />)}
-    </datalist>
     {sets.map((set,index)=><fieldset key={set.id+'-'+epoch}>
       <legend>Set {index+1}</legend>
-      <label>Exercise<input name={set.id+'-exercise'} list={libraryId} defaultValue={set.exercise} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
+      <ExerciseNameField value={set.exercise} onChange={exercise => changeSet(set.id, { exercise })} />
       <div className="form-grid">
         <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>

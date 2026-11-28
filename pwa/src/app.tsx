@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { ExerciseDetail, ExerciseLibrary } from './ExerciseLibrary'
+import { type Exercise } from './exercises/types'
 import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
 import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
 import { JournalBackup } from './JournalBackup'
@@ -14,14 +16,14 @@ import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mer
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
-const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress'])
+const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library'])
 const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'').split(/[/?]/)[0]
   return hash==='home'?'':hash
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
+type Modal={kind:string; exercise?:Exercise; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -45,7 +47,7 @@ export function App() {
   const log=journal.days[day]??{}
   const current=known.has(route)?route:'missing'
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
-  const active=current==='steps'||current==='calories'?'':current
+  const active = current === 'library' ? 'workouts' : current === 'steps' || current === 'calories' ? '' : current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
     setModal({kind})
@@ -334,6 +336,11 @@ export function App() {
           ),
         }
       }
+      case 'exercise-detail': {
+        const exercise = modal.exercise
+        if (!exercise) return
+        return { title: exercise.name, content: <ExerciseDetail exercise={exercise} /> }
+      }
       case 'joint-action': {
         const movement = modal.movement!
         const sets = coverage?.movements.find(([action]) => action === movement)?.[1] ?? []
@@ -376,8 +383,16 @@ export function App() {
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
       {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1>Workouts</h1></div>
         <section className="panel training"><div className="training-link"><span>{sessionCard?'In progress':state.demo?'Today’s Training':'Training'}</span><strong>{sessionCard?sessionCard.name.trim()||'Workout':state.demo?'Torso':'Start a Workout'}</strong><small>{sessionCard?sessionCard.logged?sessionCard.logged+' set'+(sessionCard.logged===1?'':'s')+' logged':'No sets logged yet':state.demo?'Back • Shoulders • Chest':'Record exercises and sets'}</small></div><button className={sessionCard?'start resume':'start'} onClick={()=>action('workout')}><Icon name="play" size={15}/>{sessionCard?'Resume Workout':'Start Workout'}</button></section>
+        <a className="panel library-entry" href={link('library')}>
+          <Icon name="workouts" size={20} />
+          <span>Exercise Library</span>
+          <Icon name="right" size={16} />
+        </a>
         <section className="panel list"><SectionTitle title="Workout History"/>{workoutHistory.length?workoutHistory.map(workout=><Row key={workout.id} icon="workouts" label={workout.name} description={formatDate(workout.day)} end={workout.sets.length+' set'+(workout.sets.length===1?'':'s')} arrow onClick={()=>openWorkout(workout)}/>):<p className="empty">Your saved workouts will appear here.</p>}</section>
       </div>}
+      {current === 'library' && (
+        <ExerciseLibrary onOpen={exercise => setModal({ kind: 'exercise-detail', exercise })} />
+      )}
       {current==='progress' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1>Progress</h1></div>
         <section className="panel list"><SectionTitle title="Daily Summary"/>
           <Row icon="steps" label="Steps" end={log.steps===undefined?'—':fmt(log.steps)} arrow onClick={()=>go('steps')}/>

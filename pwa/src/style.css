@@ -299,3 +299,71 @@ main { min-width: 0; }
 .joint-action-coverage .form-note { margin-block: 3px 7px; }
 .joint-action-coverage .row { min-height: 44px; }
 .joint-action-coverage .row-end { white-space: nowrap; }
+
+.library-entry,
+.library-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.library-entry {
+  min-height: 48px;
+  padding: 10px 14px;
+  color: #e7e9ff;
+}
+.library-entry span { flex: 1; }
+.library-filters,
+.library-filter-grid {
+  display: grid;
+  gap: 10px;
+}
+.library-filter-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 460px) {
+  .library-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-filter-grid label:last-child { grid-column: 1 / -1; }
+}
+.library-filters label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.library-filters input,
+.library-filters select {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 9px;
+  color: #e7e9ff;
+  background: #1a1b20;
+  border: 1px solid #383947;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+.library-results .form-note { margin: 3px 0 8px; }
+.library-results .row { min-height: 48px; }
+.library-detail { display: grid; gap: 12px; line-height: 1.5; }
+.library-detail h3 { margin: 0 0 3px; font-size: 14px; }
+.library-detail p, .library-detail ul { margin: 0; }
+.library-detail ul { padding-left: 20px; }
+.library-detail p, .library-detail li, .library-facts dd { font-size: 14px; }
+.library-facts { display: grid; gap: 8px; margin: 0; }
+.library-facts dt, .library-source p { color: var(--muted); font-size: 12px; }
+.library-facts dd { margin: 0; }
+.exercise-suggestions {
+  list-style: none;
+  border: 1px solid #383947;
+  border-radius: 8px;
+  padding: 0;
+  margin: 4px 0 0;
+}
+.exercise-suggestions li + li { border-top: 1px solid #383947; }
+.exercise-suggestions button {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  color: #e7e9ff;
+  text-align: left;
+}
+.exercise-suggestions button:hover,
+.exercise-suggestions button:focus-visible { background: #25263b; }
