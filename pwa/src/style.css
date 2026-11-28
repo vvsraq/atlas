@@ -413,3 +413,4 @@ main { min-width: 0; }
 .nutrition-category { padding: 12px 14px 5px; font-size: 15px; }
 .nutrition-learn .row-label { padding: 8px 0; font-size: 14px; }
 .nutrition-learn .row-label small { font-size: 12px; line-height: 1.35; }
+.nutrition-reset { min-height: 44px; padding: 8px 12px; color: #c6ccff; }

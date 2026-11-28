@@ -18,7 +18,7 @@ export type NutritionTopic = {
 }
 
 const energy = 'National Academies, Dietary Reference Intakes for Energy (2023)'
-const macros = 'National Academies, Dietary Reference Intakes for Energy and Macronutrients'
+const macros = 'National Academies, Dietary Reference Intakes for Energy, Carbohydrate, Fiber, Fat, Fatty Acids, Cholesterol, Protein, and Amino Acids'
 const who = 'World Health Organization, Healthy diet'
 const ods = 'NIH Office of Dietary Supplements'
 const performance = ods + ', Dietary Supplements for Exercise and Athletic Performance'
@@ -59,7 +59,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
     id: 'protein', name: 'Protein', category: 'Macronutrients',
     summary: 'Protein supplies amino acids for building and maintaining tissues and making enzymes and other proteins.',
     points: [
-      'Essential amino acids come from food because the body cannot make enough of them.',
+      'Essential amino acids come from food because the body cannot make them.',
       'Beans, lentils, soy foods, dairy, eggs, fish and meat can all supply protein.',
     ],
     related: ['protein-quality', 'protein-distribution', 'protein-powder'], source: macros,
@@ -92,7 +92,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
     related: ['carbohydrates', 'nutrition-labels', 'hydration'], source: macros,
   },
   {
-    id: 'alcohol', name: 'Alcohol', category: 'Macronutrients',
+    id: 'alcohol', name: 'Alcohol', category: 'Food and well-being',
     summary: 'Alcohol provides energy and affects the brain, coordination and judgment. It is not an essential nutrient.',
     points: [
       'Alcohol can disrupt sleep quality even when it makes someone feel sleepy.',
@@ -175,7 +175,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
   },
   {
     id: 'electrolytes', name: 'Electrolytes', category: 'Hydration',
-    summary: 'Electrolytes are minerals that carry an electrical charge in fluids. They help nerves and muscles work.',
+    summary: 'Electrolytes are substances that form electrically charged particles in body fluids, such as sodium and potassium. They help nerves and muscles work.',
     points: [
       'Sweat contains water and electrolytes, especially sodium. Losses vary with the person, activity and conditions.',
       'Sports drinks can provide fluid, sodium and carbohydrate during prolonged or intense activity. Energy drinks typically contain stimulants and are a different product.',
@@ -292,8 +292,8 @@ export const nutritionTopics: readonly NutritionTopic[] = [
     id: 'beta-alanine', name: 'Beta-alanine', category: 'Supplements',
     summary: 'Beta-alanine is an ingredient in some sports supplements. It helps the body make carnosine, which buffers changes in muscle acidity during hard efforts.',
     points: [
-      'Adult studies suggest possible benefits for some brief, intense efforts. Results vary across activities and studies.',
-      'Beta-alanine can cause tingling. Tingling alone says little about whether a product improves performance.',
+      'Adult studies have mixed results. Some report benefits in intense efforts lasting a few minutes.',
+      'Beta-alanine can cause tingling. Research on athletic performance in teens is limited.',
     ],
     related: ['supplement-safety', 'creatine'], source: performance,
   },
@@ -302,7 +302,7 @@ export const nutritionTopics: readonly NutritionTopic[] = [
     summary: 'Supplements can contain unexpected ingredients, interact with medicines or make claims that go beyond the research.',
     points: [
       'Independent third-party testing can check for certain contaminants and whether the contents match the label. It cannot prove a product works or is safe for everyone.',
-      'Teens considering a supplement can check with a parent or trusted adult and a doctor first. Avoid high-dose pre-workouts and mixing stimulant products.',
+      'Teens considering a supplement can check with a parent or trusted adult and a doctor first. Pre-workout products can contain stimulants. Mixing products can increase stimulant exposure.',
       'Avoid anabolic steroids and SARMs (selective androgen receptor modulators) for sports or appearance. They can cause serious harm and may be hidden in bodybuilding products.',
     ],
     related: ['caffeine', 'creatine', 'protein-powder', 'multivitamin', 'fish-oil', 'beta-alanine'],
@@ -364,15 +364,22 @@ export const nutritionTopicHref = (id: string) => nutritionLearnHref + '/' + id
 export const nutritionDisclaimer =
   'General education, not medical or dietary advice. Talk to a doctor or registered dietitian for personal guidance.'
 
-export const nutritionTopicById = (id: string) => nutritionTopics.find(topic => topic.id === id)
+const topicsById = new Map(nutritionTopics.map(topic => [topic.id, topic]))
+export const nutritionTopicById = (id: string) => topicsById.get(id)
+
+export function nutritionTopicReturnHref(id: string | null, principleId: string) {
+  return id && nutritionTopicById(id)?.training?.includes(principleId) ? nutritionTopicHref(id) : undefined
+}
+
+const searchText = (text: string) => text.toLowerCase().replace(/-/g, ' ')
 
 const searchIndex = nutritionTopics.map(topic => ({
   topic,
-  text: [topic.name, topic.category, topic.summary, ...topic.points].join(' ').toLowerCase(),
+  text: searchText([topic.name, topic.category, topic.summary, ...topic.points, topic.myth?.claim, topic.myth?.fact].join(' ')),
 }))
 
 export function searchNutritionTopics(query: string, category: string) {
-  const words = query.toLowerCase().trim().split(/\s+/)
+  const words = searchText(query).trim().split(/\s+/)
   return searchIndex.filter(({ topic, text }) =>
     (!category || topic.category === category) && words.every(word => text.includes(word)),
   ).map(({ topic }) => topic)

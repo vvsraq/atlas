@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
 import { NutritionLearn } from './NutritionLearn'
+import { nutritionTopicReturnHref } from './nutrition/topics'
 import { Training } from './Training'
 import { trainingReturnHref } from './training/reference'
 import { Anatomy } from './Anatomy'
@@ -439,7 +440,14 @@ export function App() {
       {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
       {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack}/>}
       <NutritionLearn active={learning} id={entry} />
-      <Training active={current === 'training'} tab={section} id={entry}/>
+      <Training
+        active={current === 'training'}
+        tab={section}
+        id={entry}
+        nutritionBack={current === 'training' && section === 'principles'
+          ? nutritionTopicReturnHref(params.get('nutritionTopic'), entry)
+          : undefined}
+      />
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nutritionCategories, nutritionDisclaimer, nutritionTopics, searchNutritionTopics } from '../src/nutrition/topics.ts'
+import { nutritionCategories, nutritionDisclaimer, nutritionTopicById, nutritionTopicHref, nutritionTopicReturnHref, nutritionTopics, searchNutritionTopics } from '../src/nutrition/topics.ts'
 import { principleById } from '../src/training/reference.ts'
 
 test('nutrition topics are complete and all related links resolve', () => {
@@ -11,6 +11,7 @@ test('nutrition topics are complete and all related links resolve', () => {
   assert.deepEqual(new Set(nutritionTopics.map(topic => topic.category)), new Set(nutritionCategories))
 
   for (const topic of nutritionTopics) {
+    assert.equal(nutritionTopicById(topic.id), topic)
     assert.match(topic.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
     for (const field of [topic.name, topic.summary, topic.source, ...topic.points]) assert.ok(field.trim(), topic.id)
     assert.ok(topic.points.length >= 2, topic.id)
@@ -25,7 +26,14 @@ test('nutrition topics are complete and all related links resolve', () => {
       assert.ok(ids.has(id), topic.id + ' links to missing topic ' + id)
       linkedIds.add(id)
     }
-    for (const id of topic.training ?? []) assert.ok(principleById(id), topic.id + ' links to missing Training principle ' + id)
+    if (topic.training) {
+      assert.ok(topic.training.length, topic.id)
+      assert.equal(new Set(topic.training).size, topic.training.length, topic.id)
+      for (const id of topic.training) {
+        assert.ok(principleById(id), topic.id + ' links to missing Training principle ' + id)
+        assert.equal(nutritionTopicReturnHref(topic.id, id), nutritionTopicHref(topic.id))
+      }
+    }
   }
   assert.deepEqual(linkedIds, ids, 'Every topic has at least one incoming related link')
 })
@@ -45,5 +53,14 @@ test('nutrition content contains no target-like phrasing', () => {
 test('nutrition topic search combines words and category', () => {
   assert.deepEqual(searchNutritionTopics('  MONOHYDRATE   Creatine ', 'Supplements').map(topic => topic.id), ['creatine'])
   assert.deepEqual(searchNutritionTopics('creatine', 'Energy'), [])
+  assert.deepEqual(searchNutritionTopics('beta alanine', 'Supplements').map(topic => topic.id), ['beta-alanine'])
+  assert.deepEqual(searchNutritionTopics('shake is delayed', '').map(topic => topic.id), ['timing-myths'])
   assert.equal(searchNutritionTopics('', '').length, nutritionTopics.length)
+})
+
+test('Training return links accept only topics that link to that principle', () => {
+  assert.equal(nutritionTopicReturnHref(null, 'recovery'), undefined)
+  assert.equal(nutritionTopicReturnHref('https://example.com/', 'recovery'), undefined)
+  assert.equal(nutritionTopicReturnHref('calories', 'recovery'), undefined)
+  assert.equal(nutritionTopicReturnHref('post-workout', 'consistency'), undefined)
 })

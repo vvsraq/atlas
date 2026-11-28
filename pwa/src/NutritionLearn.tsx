@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from './scene'
 import { principleById, principleHref } from './training/reference'
 import {
@@ -24,7 +24,7 @@ function TopicDetail({ topic }: { topic: NutritionTopic }) {
       <ul>
         {topic.related.map(id => (
           <li key={id}>
-            <a className="reference-link" href={nutritionTopicHref(id)}>{nutritionTopicById(id)?.name}</a>
+            <a className="reference-link" href={nutritionTopicHref(id)}>{nutritionTopicById(id)?.name ?? id}</a>
           </li>
         ))}
       </ul>
@@ -34,7 +34,9 @@ function TopicDetail({ topic }: { topic: NutritionTopic }) {
           <ul>
             {topic.training.map(id => (
               <li key={id}>
-                <a className="reference-link" href={principleHref(id)}>{principleById(id)?.name}</a>
+                <a className="reference-link" href={principleHref(id) + '?nutritionTopic=' + encodeURIComponent(topic.id)}>
+                  {principleById(id)?.name ?? id}
+                </a>
               </li>
             ))}
           </ul>
@@ -48,10 +50,11 @@ function TopicDetail({ topic }: { topic: NutritionTopic }) {
 export function NutritionLearn({ active, id }: { active: boolean; id: string }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
   if (!active) return null
 
   const topic = nutritionTopicById(id)
-  const results = topic ? [] : searchNutritionTopics(query, category)
+  const results = id ? [] : searchNutritionTopics(query, category)
 
   return (
     <div className="screen connecting exercise-library nutrition-learn">
@@ -63,28 +66,48 @@ export function NutritionLearn({ active, id }: { active: boolean; id: string }) 
         >
           <Icon name="left" size={25} />
         </a>
-        <h1 tabIndex={-1}>{topic?.name ?? 'Nutrition Learn'}</h1>
+        <h1 tabIndex={-1}>{topic?.name ?? (id ? 'Nutrition topic unavailable' : 'Nutrition Learn')}</h1>
       </div>
       <aside className="panel nutrition-disclaimer" aria-label="Education notice">{nutritionDisclaimer}</aside>
-      {topic ? <TopicDetail topic={topic} /> : (
+      {topic ? <TopicDetail topic={topic} /> : id ? (
+        <p className="form-note">Choose Back to Learn to browse available topics.</p>
+      ) : (
         <>
-          {id && <p className="form-note" role="status">Nutrition topic unavailable.</p>}
           <div className="library-tools">
             <label>
               Search topics
-              <input type="search" value={query} onChange={event => setQuery(event.target.value)} maxLength={80} />
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                maxLength={80}
+              />
             </label>
-            <div className="library-tools">
-              <label htmlFor="nutrition-category">Category</label>
-              <select id="nutrition-category" value={category} onChange={event => setCategory(event.target.value)}>
+            <label>
+              Category
+              <select value={category} onChange={event => setCategory(event.target.value)}>
                 <option value="">All categories</option>
                 {nutritionCategories.map(name => <option key={name}>{name}</option>)}
               </select>
-            </div>
+            </label>
           </div>
           <p className="form-note" role="status">
             {results.length ? results.length + (results.length === 1 ? ' topic' : ' topics') : 'No topics match.'}
           </p>
+          {!results.length && (
+            <button
+              className="panel nutrition-reset"
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setCategory('')
+                searchRef.current?.focus()
+              }}
+            >
+              Clear search and category
+            </button>
+          )}
           {nutritionCategories.map(name => {
             const topics = results.filter(item => item.category === name)
             if (!topics.length) return null
