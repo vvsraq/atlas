@@ -18,31 +18,37 @@ export type ExerciseFilters = {
 
 const blankFilters: ExerciseFilters = { query: '', muscle: '', equipment: '', action: '' }
 
-export function filterExercises(filters: Partial<ExerciseFilters> = {}): Exercise[] {
-  const selected = { ...blankFilters, ...filters }
-  const query = exerciseKey(selected.query)
-  return exerciseCatalog.filter(exercise => {
-    if (selected.muscle && ![...exercise.primary, ...exercise.secondary].includes(selected.muscle)) return false
-    if (selected.equipment && exercise.equipment !== selected.equipment) return false
-    if (selected.action && !exercise.actions.includes(selected.action)) return false
-    if (!query) return true
-    const fields = [
-      exercise.name,
-      ...exercise.aliases,
-      equipmentLabels[exercise.equipment],
-      ...exercise.primary.map(muscle => muscleLabels[muscle]),
-      ...exercise.secondary.map(muscle => muscleLabels[muscle]),
+const exerciseIndex = [...exerciseCatalog].sort((a, b) => a.name.localeCompare(b.name)).map(exercise => {
+  const groups = [...exercise.primary, ...exercise.secondary]
+  return {
+    exercise, groups,
+    nameKey: exerciseKey(exercise.name),
+    aliasKeys: exercise.aliases.map(exerciseKey),
+    searchKeys: [
+      exercise.name, ...exercise.aliases, equipmentLabels[exercise.equipment],
+      ...groups.map(group => muscleLabels[group]),
       ...exercise.actions.map(action => jointActionLabels[action]),
-    ]
-    return fields.some(field => exerciseKey(field).includes(query))
-  }).sort((a, b) => a.name.localeCompare(b.name))
+    ].map(exerciseKey),
+  }
+})
+const exerciseLookup = new Map(exerciseIndex.flatMap(({ exercise, nameKey, aliasKeys }) =>
+  [nameKey, ...aliasKeys].map(key => [key, exercise] as const),
+))
+
+export function filterExercises(filters: Partial<ExerciseFilters> = {}): Exercise[] {
+  const { query, muscle, equipment, action } = { ...blankFilters, ...filters }
+  const key = exerciseKey(query)
+  return exerciseIndex.filter(({ exercise, groups, searchKeys }) =>
+    (!muscle || groups.includes(muscle)) &&
+    (!equipment || exercise.equipment === equipment) &&
+    (!action || exercise.actions.includes(action)) &&
+    (!key || searchKeys.some(field => field.includes(key))),
+  ).map(({ exercise }) => exercise)
 }
 
 export function suggestExercises(query: string, limit = 6): Exercise[] {
   const key = exerciseKey(query)
-  const scored = exerciseCatalog.flatMap(exercise => {
-    const nameKey = exerciseKey(exercise.name)
-    const aliasKeys = exercise.aliases.map(exerciseKey)
+  const scored = exerciseIndex.flatMap(({ exercise, nameKey, aliasKeys }) => {
     if (!key) return [{ exercise, score: 1 }]
     if (nameKey.startsWith(key)) return [{ exercise, score: 5 }]
     if (aliasKeys.some(alias => alias.startsWith(key))) return [{ exercise, score: 4 }]
@@ -55,8 +61,5 @@ export function suggestExercises(query: string, limit = 6): Exercise[] {
 }
 
 export function exerciseByName(name: string): Exercise | undefined {
-  const key = exerciseKey(name)
-  return exerciseCatalog.find(exercise =>
-    exerciseKey(exercise.name) === key || exercise.aliases.some(alias => exerciseKey(alias) === key),
-  )
+  return exerciseLookup.get(exerciseKey(name))
 }

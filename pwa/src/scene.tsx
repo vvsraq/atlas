@@ -19,7 +19,7 @@ const icons = {
   circle:IconCircle, checkCircle:IconCircleCheck, dashed:IconCircleDashed, walk:IconWalk,
   goal:IconTargetArrow, food:IconToolsKitchen2, info:IconInfoCircle, calendar:IconCalendar,
   camera:IconCamera, edit:IconPencil, shoe:IconShoe, trend:IconTrendingUp, sliders:IconAdjustmentsHorizontal,
-  apple:IconApple, watch:IconDeviceWatch, shield:IconSearch, IconShieldCheck, moon:IconMoon, chat:IconMessageCircle,
+  apple:IconApple, watch:IconDeviceWatch, shield:IconShieldCheck, moon:IconMoon, chat:IconMessageCircle,
   mic:IconMicrophone, send:IconSend2, plus:IconPlus, x:IconX, trash:IconTrash,
   check:IconCheck, activity:IconActivity, rest:IconBarbellOff, weight:IconWeight,
 }
@@ -75,7 +75,8 @@ export function Calendar({ day, change, showPlan, plannedDays = [] }: {
       const status = plannedDays.includes((date.getDay() + 6) % 7) ? 'Train'
         : key === today ? 'Today' : plannedDays.length ? 'Rest' : 'Open'
       return <button type="button" key={key} aria-pressed={day === key} onClick={() => change(key)}
-        aria-label={`${weekday} ${date.getDate()}`} aria-current={key === today ? 'date' : undefined}>
+        aria-label={`${weekday} ${date.getDate()}`} aria-description={showPlan ? status : undefined}
+        aria-current={key === today ? 'date' : undefined}>
         <span>{weekday}</span><strong>{date.getDate()}</strong>
         {showPlan && <small>{status}</small>}
       </button>

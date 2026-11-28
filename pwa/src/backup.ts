@@ -1,4 +1,3 @@
-import { isRir } from './workoutRecords.ts'
 import { nutrients, type State } from './data.ts'
 
 const format = 'atlas-os-backup'
@@ -51,7 +50,7 @@ function journal(value: unknown) {
     dayKey(workout.day) && nonBlank(workout.name) && Array.isArray(workout.sets) &&
     workout.sets.length > 0 && items(workout.sets, set => (
       nonBlank(set.exercise) && typeof set.reps === 'number' && Number.isSafeInteger(set.reps) &&
-      set.reps > 0 && amount(set.weight) && (set.rir === undefined || isRir(set.rir))
+      set.reps > 0 && amount(set.weight)
     ))
   ))
   const days = Object.entries(value.days).every(([date, entry]) => (

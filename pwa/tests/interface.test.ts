@@ -4,8 +4,8 @@ import { decodeBackup } from '../src/backup.ts'
 import { initialState, type Workout } from '../src/data.ts'
 import { exerciseByName } from '../src/exercises/query.ts'
 import { defaultInterfaceSettings, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, plannedWeek } from '../src/interfaceSettings.ts'
-import { loadSessions, validateFinishedWorkout } from '../src/session.ts'
-import { parseRir, personalRecords } from '../src/workoutRecords.ts'
+import { validateFinishedWorkout } from '../src/session.ts'
+import { countRecordsInRange, personalRecords } from '../src/workoutRecords.ts'
 
 const oldWorkout: Workout = {
   id: 'old', day: '2025-11-25', name: 'Synthetic workout',
@@ -49,15 +49,8 @@ test('starter plan days are unique and every exercise resolves', () => {
   }
 })
 
-test('optional RIR accepts zero and leaves missing or invalid values absent', () => {
-  assert.equal(parseRir('0'), 0)
-  assert.equal(parseRir('4'), 4)
-  for (const raw of ['', ' ', '-1', '1.5', 'NaN', 'Infinity']) assert.equal(parseRir(raw), undefined)
+test('finishing a workout keeps the existing saved set shape', () => {
   assert.deepEqual(validateFinishedWorkout(oldWorkout), { workout: oldWorkout })
-  const withRir = { ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir: 0 }] }
-  assert.deepEqual(validateFinishedWorkout(withRir), { workout: withRir })
-  const invalid = { ...oldWorkout, sets: [{ ...oldWorkout.sets[0], rir: -5 }] }
-  assert.deepEqual(loadSessions({ getItem: () => JSON.stringify({ personal: invalid }) }).personal, oldWorkout)
 })
 
 test('PRs beat a prior weight or rep count and ignore ties and future workouts', () => {
@@ -75,10 +68,23 @@ test('PRs beat a prior weight or rep count and ignore ties and future workouts',
   assert.deepEqual([...personalRecords(workout, [oldWorkout, workout, future])], ['reps', 'weight'])
 })
 
-test('a v1 backup restores sets with no RIR or interface settings', () => {
+test('a v1 backup restores a prior journal without interface settings', () => {
   const state = initialState()
   state.personal.workouts.push(oldWorkout)
   const backup = JSON.stringify({ format: 'atlas-os-backup', version: 1, state })
   assert.deepEqual(decodeBackup(backup), state)
   assert.equal(Object.hasOwn(decodeBackup(backup).personal.workouts[0].sets[0], 'rir'), false)
+})
+
+test('weekly PR totals use earlier history and preserve the order of same-day sessions', () => {
+  const record = (id: string, day: string, weight: number): Workout => ({
+    ...oldWorkout, id, day, sets: [{ ...oldWorkout.sets[0], id, weight }],
+  })
+  const first = record('first', '2025-11-26', 45)
+  const second = record('second', '2025-11-26', 45)
+  const outside = record('outside', '2025-11-30', 60)
+  const history = [first, oldWorkout, second, outside]
+  assert.equal(countRecordsInRange(history, '2025-11-26', '2025-11-29'), 1)
+  assert.deepEqual([...personalRecords(first, history)], ['first'])
+  assert.equal(personalRecords(second, history).size, 0)
 })

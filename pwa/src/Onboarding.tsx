@@ -4,7 +4,7 @@ import { weekdays } from './training/splits'
 import { Icon, asset } from './scene'
 
 const experienceNotes = ['New, or under 6 months', '6 months to 2 years', '2 years or more']
-const modeNotes = ['Weight, reps, done.', 'Adds reps left, PR tags and exercise aliases.']
+const modeNotes = ['Weight, reps, done.', 'Shows personal records and exercise aliases.']
 
 function Options<T extends string>({ label, values, value, notes, onChange }: {
   label: string
@@ -96,7 +96,7 @@ export function Onboarding({ settings, finish, cancel }: {
           </div>
           <h1 ref={heading} tabIndex={-1}>Your first plan</h1>
           <p className="form-note">{draft.days.length
-            ? `${draft.days.length} ${draft.days.length === 1 ? 'day' : 'days'} a week.`
+            ? `${draft.days.length} ${draft.days.length === 1 ? 'day' : 'days'} selected. Open workouts are days you can plan yourself.`
             : 'Log whenever you have time.'} {draft.experience === experienceLevels[0]
               ? 'Start with moves you know. Use the Library for help with setup.'
               : 'Start with a workout you already do, or browse Training for ideas.'}</p>

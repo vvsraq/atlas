@@ -1,7 +1,7 @@
-import { personalRecords } from './workoutRecords'
+import { countRecordsInRange } from './workoutRecords'
 import { type nextPlannedWorkout } from './interfaceSettings'
 import { nutritionLearnHref } from './nutrition/topics'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { dayDate, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 
@@ -18,7 +18,15 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
   ), undefined)
   const weekStart = shiftDay(day, -dayDate(day).getDay())
   const weekEnd = shiftDay(weekStart, 6)
-  const recent = history.filter(workout => workout.day >= weekStart && workout.day <= weekEnd)
+  const weekly = useMemo(() => {
+    if (!detailed) return undefined
+    const recent = history.filter(workout => workout.day >= weekStart && workout.day <= weekEnd)
+    return {
+      sets: recent.reduce((count, workout) => count + workout.sets.length, 0),
+      sessions: recent.length,
+      records: countRecordsInRange(history, weekStart, weekEnd),
+    }
+  }, [detailed, history, weekStart, weekEnd])
   return <div className="home screen">
     <div className="screen-heading"><p>{formatDate(day)}</p><h1>Home</h1></div>
     <section className="panel training home-next">
@@ -36,26 +44,26 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
       <section className="panel home-journal">
         <h2>Your journal</h2>
         <strong>Nothing logged yet.</strong>
-        <p className="form-note">Every finished workout lands here, with your last weight and reps for each move.</p>
+        <p className="form-note">Finish a workout to see recent sets here.</p>
         <div className="journal-example">
           <p className="eyebrow">Example</p>
           <div><span>Lat pulldown</span><span>90 lb × 10</span></div>
         </div>
       </section>
-    ) : latest && (
+    ) : (latest || weekly?.sessions) ? (
       <section className="panel home-journal">
-        <h2>{detailed ? 'Sets this week' : 'Last time'}</h2>
-        {detailed ? (
+        <h2>{weekly ? 'Sets this week' : 'Last time'}</h2>
+        {weekly ? (
           <div className="weekly-summary">
-            <span><strong>{recent.reduce((count, workout) => count + workout.sets.length, 0)}</strong> sets</span>
-            <span><strong>{recent.length}</strong> sessions</span>
-            <span><strong>{recent.reduce((count, workout) => count + personalRecords(workout, history).size, 0)}</strong> PRs</span>
+            <span><strong>{weekly.sets}</strong> sets</span>
+            <span><strong>{weekly.sessions}</strong> sessions</span>
+            <span><strong>{weekly.records}</strong> PRs</span>
           </div>
-        ) : latest.sets.slice(0, 3).map(set => (
+        ) : latest?.sets.slice(0, 3).map(set => (
           <div className="journal-set" key={set.id}><span>{set.exercise}</span><span>{fmt(set.weight)} lb × {set.reps}</span></div>
         ))}
       </section>
-    )}
+    ) : null}
     <div className="grid two">
       <Metric name="Steps" icon="steps" value={log.steps??0} target={goals.steps} onClick={()=>go('steps')} large/>
       <Metric name="Calories" icon="calories" value={totals.calories} target={goals.calories} onClick={()=>go('calories')} large/>

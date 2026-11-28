@@ -1,9 +1,8 @@
-import { parseRir, personalRecords } from './workoutRecords'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { personalRecords } from './workoutRecords'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
 import { suggestExercises } from './exercises/query'
-import { exerciseLibrary } from './jointActions'
 import { Icon } from './scene'
 import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
@@ -59,12 +58,10 @@ const weightValue=(value:string):number|null=>{
   const parsed=Number(value)
   return Number.isFinite(parsed)&&parsed>=0?parsed:null
 }
-const sortedExercises = [...exerciseLibrary].sort((a, b) => a.name.localeCompare(b.name))
 const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.day,name:workout.name,sets:workout.sets})
 export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,onDiscard}:{
   day:string;workout?:DraftWorkout;demo:boolean;detailed:boolean;history:readonly Workout[];onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
 }) {
-  const libraryId = useId()
   const [focusedSet,setFocusedSet]=useState<string|null>(null)
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
@@ -110,7 +107,11 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
       navigator.vibrate(10)
     }
   }
-  const records = detailed ? personalRecords({ id, day: workout?.day ?? day, sets }, history) : undefined
+  const workoutDay = workout?.day ?? day
+  const records = useMemo(
+    () => detailed ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
+    [detailed, id, workoutDay, sets, history],
+  )
   return <form className="workout-logger" onInvalid={event => {
     const field = event.target as HTMLInputElement
     setError(field.validationMessage)
@@ -126,9 +127,6 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
     {onDraft && <p className="form-note">You can close Atlas and finish this workout later.</p>}
-    <datalist id={libraryId}>
-      {sortedExercises.map(({ name }) => <option key={name} value={name} />)}
-    </datalist>
     {sets.map((set,index)=>{
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
@@ -152,10 +150,26 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
           <span className="set-saved-wash" aria-hidden="true" />
         </>
       )}
-      <div>
-        <label>Exercise<input name={set.id+'-exercise'} list={libraryId} value={set.exercise} aria-autocomplete="list" aria-expanded={open&&ideas.length>0} onFocus={()=>setFocusedSet(set.id)} onBlur={()=>window.setTimeout(()=>setFocusedSet(current=>current===set.id?null:current),150)} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
-        {open && <div className="suggestion-list" role="listbox" aria-label="Exercise suggestions">
-          {ideas.length ? ideas.map(item => <button type="button" role="option" aria-selected={false} key={item.name} onMouseDown={event=>event.preventDefault()} onClick={()=>changeSet(set.id,{exercise:item.name})}><span>{item.name}</span><small>{equipmentLabels[item.equipment]}</small></button>) : <p className="form-note">No library match. You can still log this name.</p>}
+      <div onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusedSet(null)
+      }}>
+        <label>Exercise
+          <input name={set.id + '-exercise'} value={set.exercise} onFocus={() => setFocusedSet(set.id)}
+            onChange={event => {
+              setFocusedSet(set.id)
+              changeSet(set.id, { exercise: event.target.value })
+            }} maxLength={100} required />
+        </label>
+        {open && <div className="suggestion-list" role="group" aria-label="Exercise suggestions">
+          {ideas.length ? ideas.map(item => (
+            <button type="button" key={item.name} onClick={event => {
+              event.currentTarget.closest('fieldset')?.querySelector('input')?.focus()
+              changeSet(set.id, { exercise: item.name })
+              setFocusedSet(null)
+            }}>
+              <span>{item.name}</span><small>{equipmentLabels[item.equipment]}</small>
+            </button>
+          )) : <p className="form-note" role="status">No library match. You can still log this name.</p>}
         </div>}
       </div>
       <div className="logger-columns">
@@ -166,13 +180,7 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
           {ready ? <><Icon name="check" size={20} /><span className="visually-hidden">Done</span></> : '—'}
         </span>
       </div>
-      {detailed && <div className="logger-details">
-        <label>Reps left (RIR)
-          <input name={set.id + '-rir'} type="number" inputMode="numeric" min="0" step="1"
-            defaultValue={parseRir(String(set.rir ?? ''))} onChange={event => changeSet(set.id, { rir: parseRir(event.target.value) })} />
-        </label>
-        {records?.has(set.id) && <span className="pr-tag" title="Personal record">PR</span>}
-      </div>}
+      {records?.has(set.id) && <div className="logger-details"><abbr className="pr-tag" title="Personal record">PR</abbr></div>}
       {sets.length>1 && <button type="button" className="text-button" onClick={() => {
         pendingFeedback.current.delete(set.id)
         if (savedSet === set.id) setSavedSet(undefined)
@@ -186,8 +194,8 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   </form>
 }
 
-export function GoalForm({goals,demo,onSave}:{goals:Goals;demo:boolean;onSave:(goals:Goals)=>void}) {
-  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
+export function GoalForm({goals,onSave}:{goals:Goals;onSave:(goals:Goals)=>void}) {
+  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>!nutrients.includes(key as typeof nutrients[number]))
   return <form onSubmit={event=>{const form=submit(event);onSave({...goals,...Object.fromEntries(keys.map(key=>[key,numberValue(form,key)??0]))})}}>
     <p className="form-note">Leave a field blank to clear its goal.</p>
     <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='water'?10:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>

@@ -74,7 +74,7 @@ test('the schedule question is optional and a first plan can open the logger', a
   await expect(editor.getByLabel('Weight (lb)', { exact: true }).first()).toHaveValue('')
 })
 
-test('an existing journal skips onboarding and PR and RIR keep the same logger columns', async ({ page }) => {
+test('an existing journal skips onboarding and detailed mode keeps the same logger columns', async ({ page }) => {
   await page.addInitScript(() => {
     const key = 'atlas.os.react.v1'
     if (localStorage.getItem(key)) return
@@ -96,12 +96,10 @@ test('an existing journal skips onboarding and PR and RIR keep the same logger c
   const exercise = editor.getByLabel('Exercise', { exact: true })
   const reps = editor.getByLabel('Reps', { exact: true })
   const weight = editor.getByLabel('Weight (lb)', { exact: true })
-  const rir = editor.getByLabel('Reps left (RIR)')
   await editor.getByLabel('Workout name').fill('Synthetic record')
   await exercise.fill('Lat pulldown')
   await weight.fill('45')
   await reps.fill('8')
-  await expect(rir).toHaveCount(0)
   await expect(editor.getByText('PR', { exact: true })).toHaveCount(0)
   const columns = async () => Promise.all([weight, reps].map(async field => {
     const box = await field.boundingBox()
@@ -113,20 +111,16 @@ test('an existing journal skips onboarding and PR and RIR keep the same logger c
   await page.getByLabel('Logging mode').selectOption('Show me everything')
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Home' }).click()
   await button(page, 'Resume workout').click()
-  await expect(rir).toBeVisible()
   await expect(editor.getByText('PR', { exact: true })).toBeVisible()
   expect(await columns()).toEqual(simple)
-  await rir.fill('0')
   await button(editor, 'Finish workout').click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
-  await expect(editor.getByText('0 reps left')).toBeVisible()
   await expect(editor.getByText('PR', { exact: true })).toBeVisible()
   await button(editor, 'Close').click()
   await settings(page).click()
   await page.getByLabel('Logging mode').selectOption('Keep it simple')
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Workouts' }).click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
-  await expect(editor.getByText('0 reps left')).toHaveCount(0)
   await expect(editor.getByText('PR', { exact: true })).toHaveCount(0)
 })
 
@@ -173,4 +167,26 @@ test('Library disclosure and cross-links work in light mode, then add the exerci
   await button(dialog(page), 'Close').click()
   await page.getByRole('link', { name: 'Back to library' }).click()
   await expect(result).toHaveCount(1)
+})
+
+test('a fresh profile can open and reload an exercise deep link offline before setup', async ({ page, context }) => {
+  await page.goto('./#/library/Bench%20press')
+  const title = page.getByRole('heading', { level: 1, name: 'Bench press', exact: true })
+  await expect(title).toBeVisible()
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  await context.setOffline(true)
+  expect((await page.reload())?.fromServiceWorker()).toBe(true)
+  await expect(title).toBeVisible()
+  await page.getByRole('link', { name: 'Back to library' }).click()
+  await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeFocused()
+})
+
+test('Demo shows logged food totals without suggesting calorie or macro goals', async ({ page }) => {
+  await page.goto('./#/nutrition')
+  await expect(page.getByText('Today’s Intake')).toBeVisible()
+  await expect(page.getByText('2,800 kcal')).toHaveCount(0)
+  await page.goto('./#/profile')
+  await button(page, 'Edit Goals').click()
+  await expect(dialog(page).getByLabel('Steps', { exact: true })).toBeVisible()
+  await expect(dialog(page).getByLabel(/calorie|protein|carbs|fats/i)).toHaveCount(0)
 })

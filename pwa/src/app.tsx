@@ -1,14 +1,14 @@
 import { InterfaceSettingsScreen, Onboarding } from './Onboarding'
 import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, type InterfaceSettings } from './interfaceSettings'
 import { personalRecords } from './workoutRecords'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
 import { NutritionLearn } from './NutritionLearn'
 import { nutritionTopicReturnHref } from './nutrition/topics'
 import { Training } from './Training'
 import { trainingReturnHref } from './training/reference'
 import { Anatomy } from './Anatomy'
-import { actionHref, anatomyReturnHref } from './anatomy/reference'
+import { actionHref, anatomyReturnHref, libraryReturnHref } from './anatomy/reference'
 import { muscleLabels, type Muscle } from './exercises/types'
 import { ExerciseLibrary } from './ExerciseLibrary'
 import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
@@ -46,7 +46,7 @@ type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; ti
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
-  const sessionBase=useRef(loadSessions(localStorage))
+  const sessionBase=useRef(sessions)
   const [settings, setSettings] = useState(() => loadInterfaceSettings(localStorage))
   const [setup, setSetup] = useState<'first' | 'redo' | null>(() =>
     !settings.setupDone && !hasExistingJournal(state) && !sessions.personal && !sessions.sample ? 'first' : null)
@@ -62,7 +62,8 @@ export function App() {
   const [notice,setNotice]=useState('')
   const [storageError,setStorageError]=useState('')
   const journal=state.demo?state.sample:state.personal
-  const goals=state.demo?state.sampleGoals??demoGoals:state.goals
+  const storedGoals = state.demo ? state.sampleGoals ?? demoGoals : state.goals
+  const goals = { ...storedGoals, calories: 0, protein: 0, carbs: 0, fat: 0 }
   const person=state.demo?state.sampleProfile??demoProfile:state.profile
   const meals=journal.meals.filter(meal=>meal.day===day)
   const totals=mealTotals(meals)
@@ -73,6 +74,7 @@ export function App() {
   const extraPath = remainder.some(Boolean) || (screen === 'library' && Boolean(entry))
   const current = known.has(screen) && !extraPath ? screen : 'missing'
   const learning = current === 'nutrition' && section === 'learn'
+  const libraryBack = libraryReturnHref(params.get('from'))
   const trainingBack = trainingReturnHref(params.get('from'))
   const groupParam = params.get('group') ?? ''
   const anatomyGroup = Object.hasOwn(muscleLabels, groupParam) ? groupParam as Muscle : ''
@@ -395,10 +397,10 @@ export function App() {
   }
   const openMeal=(meal:Meal)=>setModal({kind:'meal-detail',meal})
   const openWorkout=(workout:Workout)=>setModal({kind:'workout-detail',workout})
-  const workoutHistory=[...journal.workouts].reverse().sort((a,b)=>b.day.localeCompare(a.day))
+  const workoutHistory = useMemo(() => [...journal.workouts].reverse().sort((a, b) => b.day.localeCompare(a.day)), [journal.workouts])
   const coverage = current === 'progress' ? getJointActionCoverage(workoutHistory, day) : undefined
   const openSession=activeSession(sessions,state.demo)
-  const nextPlan = state.demo ? undefined : nextPlannedWorkout(settings, day)
+  const nextPlan = current === '' && !state.demo ? nextPlannedWorkout(settings, day) : undefined
   const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).filter(set => set.reps > 0 && set.weight !== null).length}:null
 
   function renderModal():{title:string;content:ReactNode}|undefined {
@@ -453,8 +455,7 @@ export function App() {
           <p className="sheet-copy">{formatDate(workout!.day)}</p>
           <div className="sheet-list">{workout!.sets.map(set => (
             <Row key={set.id} icon="workouts" label={set.exercise}
-              description={detailed && set.rir !== undefined ? `${set.rir} reps left` : undefined}
-              end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <span className="pr-tag">PR</span>}</>} />
+              end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title="Personal record">PR</abbr>}</>} />
           ))}</div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
           <button className="secondary danger" onClick={() => setModal({ kind: 'delete-workout', workout })}>Delete Workout</button>
@@ -463,7 +464,7 @@ export function App() {
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
-      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={goals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
+      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={storedGoals} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
       case 'profile': return {title:'Edit Profile',content:<ProfileForm profile={person} onSave={async next=>{if(await saveProfile(next))close()}}/>}
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}
@@ -481,7 +482,7 @@ export function App() {
     }
   }
 
-  if (setup) return <main className="app setup-shell">
+  if (setup === 'redo' || (setup === 'first' && !route)) return <main className="app setup-shell">
     <Onboarding settings={settings} finish={(patch, start) => { void finishSetup(patch, start) }}
       cancel={setup === 'redo' ? () => setSetup(null) : undefined} />
     {storageError && <p className="toast error" role="alert">{storageError}</p>}
@@ -498,7 +499,7 @@ export function App() {
         href={link(item.route)} onClick={() => { if (item.route === 'alfred') setChatId('') }}>{item.label}</a>)}
     </nav>
     <main ref={mainRef}>
-      {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
+      {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
@@ -531,13 +532,14 @@ export function App() {
         )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      {current==='library' && <ExerciseLibrary exercisePath={section} detailed={detailed} addToWorkout={exercise => startOrResume({ exercise })} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack}/>}
-      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack}/>}
+      <ExerciseLibrary active={current === 'library'} exercisePath={section} detailed={detailed} addToWorkout={exercise => startOrResume({ exercise })} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack} />
+      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack} libraryBack={libraryBack}/>}
       <NutritionLearn active={learning} id={entry} />
       <Training
         active={current === 'training'}
         tab={section}
         id={entry}
+        libraryBack={current === 'training' ? libraryBack : undefined}
         nutritionBack={current === 'training' && section === 'principles'
           ? nutritionTopicReturnHref(params.get('nutritionTopic'), entry)
           : undefined}
