@@ -188,4 +188,18 @@ export const kettlebellExercises = [
       'Arching the lower back as you walk.',
     ],
   },
+  {
+    name: 'Suitcase march',
+    aliases: ['Suitcase marches'],
+    primary: ['core'],
+    secondary: ['forearms', 'abductors'],
+    actions: ['trunkLateralFlexion'],
+    equipment: 'kettlebell',
+    cues: [
+      'Hold one kettlebell at your side and stand tall.',
+      'Lift alternating feet without tipping your shoulders or pelvis.',
+      'Set each foot down quietly and switch the bell to the other side.',
+    ],
+    mistakes: ['Leaning away from the bell.', 'Swinging the raised leg.'],
+  },
 ] as const satisfies readonly Exercise[]

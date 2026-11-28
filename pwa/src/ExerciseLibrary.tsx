@@ -25,9 +25,9 @@ function resolveExercise(path: string) {
   }
 }
 
-export function ExerciseLibrary({ exercisePath, go }: {
+export function ExerciseLibrary({ exercisePath, anatomyBack }: {
   exercisePath: string
-  go: (route: string) => void
+  anatomyBack?: string
 }) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
@@ -46,10 +46,10 @@ export function ExerciseLibrary({ exercisePath, go }: {
     return (
       <div className="screen connecting exercise-library">
         <div className="detail-title">
-          <button type="button" className="back" aria-label="Back to library" onClick={() => go('library')}>
+          <a className="back" href={anatomyBack ?? '#/library'} aria-label={anatomyBack ? 'Back to Anatomy' : 'Back to library'}>
             <Icon name="left" size={25} />
-          </button>
-          <h1>{selected.name}</h1>
+          </a>
+          <h1 tabIndex={-1}>{selected.name}</h1>
         </div>
         <article className="panel library-detail" aria-label={selected.name}>
           <p className="form-note">{equipmentLabels[selected.equipment]}</p>
@@ -58,7 +58,7 @@ export function ExerciseLibrary({ exercisePath, go }: {
           <p><strong>Secondary</strong> · <MuscleGroups groups={selected.secondary} /></p>
           {anatomyMuscles.length > 0 && (
             <>
-              <p className="form-note">Muscles with a matching group and joint action</p>
+              <p className="form-note">Related Anatomy entries</p>
               <ul>
                 {anatomyMuscles.map(item => (
                   <li key={item.id}><a className="reference-link" href={muscleHref(item.id)}>{item.name}</a></li>
@@ -97,10 +97,10 @@ export function ExerciseLibrary({ exercisePath, go }: {
   return (
     <div className="screen connecting exercise-library">
       <div className="detail-title">
-        <button type="button" className="back" aria-label="Back to Workouts" onClick={() => go('workouts')}>
+        <a className="back" href="#/workouts" aria-label="Back to Workouts">
           <Icon name="left" size={25} />
-        </button>
-        <h1>Exercise Library</h1>
+        </a>
+        <h1 tabIndex={-1}>Exercise Library</h1>
       </div>
       {exercisePath && <p className="form-note">Exercise entry unavailable.</p>}
       <p className="form-note library-note">
@@ -147,9 +147,9 @@ export function ExerciseLibrary({ exercisePath, go }: {
         </section>
       </div>
       <section className="panel list" aria-label="Exercise results">
-        <p className="form-note">{matches.length} {matches.length === 1 ? 'exercise' : 'exercises'}</p>
+        <p className="form-note" role="status">{matches.length} {matches.length === 1 ? 'exercise' : 'exercises'}</p>
         {matches.length ? matches.map(exercise => (
-          <button type="button" className="row" key={exercise.name} onClick={() => go(exerciseHref(exercise).slice(2))}>
+          <a className="row" key={exercise.name} href={exerciseHref(exercise)}>
             <i><Icon name="workouts" /></i>
             <span className="row-content">
               <span className="row-label">
@@ -158,7 +158,7 @@ export function ExerciseLibrary({ exercisePath, go }: {
               </span>
               <Icon name="right" size={15} />
             </span>
-          </button>
+          </a>
         )) : <p className="empty">No exercises match.</p>}
       </section>
       <p className="form-note">{libraryDisclaimer}</p>

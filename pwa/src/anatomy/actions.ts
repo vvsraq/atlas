@@ -45,8 +45,8 @@ export const actionReference: Record<JointAction, ActionEntry> = {
   },
   hipExternalRotation: {
     joint: 'Hip', plane: 'Transverse (rotation)',
-    definition: 'Turn the thigh outward around its long axis.',
-    example: 'Sit with your knee bent and turn that knee outward to cross your ankle over the other knee.',
+    definition: 'Rotate the thigh so the front of the thigh turns away from the midline.',
+    example: 'Let your knee point outward as you rest your ankle across the opposite thigh.',
   },
   hipFlexion: {
     joint: 'Hip', plane: 'Sagittal (front to back)',
@@ -66,7 +66,7 @@ export const actionReference: Record<JointAction, ActionEntry> = {
   scapularDepression: {
     joint: 'Shoulder blade on rib cage', plane: 'Frontal (vertical glide)',
     definition: 'Slide the shoulder blade down along the ribs.',
-    example: 'Lower your shoulders after a shrug.',
+    example: 'Press your hands down on chair armrests and draw your shoulders away from your ears.',
   },
   scapularElevation: {
     joint: 'Shoulder blade on rib cage', plane: 'Frontal (vertical glide)',
@@ -91,7 +91,7 @@ export const actionReference: Record<JointAction, ActionEntry> = {
   shoulderAdduction: {
     joint: 'Shoulder (ball and socket)', plane: 'Frontal (side to side)',
     definition: 'Bring a side-raised upper arm back toward the body.',
-    example: 'Lower a side-raised arm to hold a folder against your ribs.',
+    example: 'Squeeze a folder against your ribs with your upper arm.',
   },
   shoulderExtension: {
     joint: 'Shoulder (ball and socket)', plane: 'Sagittal (front to back)',
@@ -146,7 +146,7 @@ export const actionReference: Record<JointAction, ActionEntry> = {
   wristExtension: {
     joint: 'Wrist', plane: 'Sagittal (forward and back in anatomical position)',
     definition: 'Bend the wrist toward the back of the hand.',
-    example: 'Pull your fingers back at the wrist to make a stop gesture.',
+    example: 'Bend your hand back at the wrist to make a stop gesture.',
   },
   wristFlexion: {
     joint: 'Wrist', plane: 'Sagittal (forward and back in anatomical position)',

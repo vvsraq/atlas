@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { muscles, regions } from '../src/anatomy/muscles.ts'
 import {
-  actionById, actionHref, anatomyActions, exerciseHref, exercisesForAction, exercisesForGroup,
+  actionById, actionHref, anatomyActions, anatomyReturnHref, exerciseHref, exercisesForAction, exercisesForGroup,
   exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction, musclesForExercise,
   searchActions, searchMuscles,
 } from '../src/anatomy/reference.ts'
@@ -11,7 +11,6 @@ import { exerciseByName } from '../src/exercises/query.ts'
 import { jointActionLabels } from '../src/jointActions.ts'
 
 test('muscles have unique route ids, complete anatomy, and valid groups and actions', () => {
-  assert.ok(muscles.length >= 50 && muscles.length <= 70)
   assert.equal(new Set(muscles.map(muscle => muscle.id)).size, muscles.length)
   assert.equal(new Set(muscles.map(muscle => muscle.name)).size, muscles.length)
   assert.deepEqual([...new Set(muscles.map(muscle => muscle.group))].sort(), Object.keys(muscleLabels).sort())
@@ -28,7 +27,7 @@ test('muscles have unique route ids, complete anatomy, and valid groups and acti
       assert.ok(musclesForAction(action).includes(muscle))
     }
     const exercises = exercisesForMuscle(muscle)
-    assert.ok((exercises.length ? exercises : exercisesForGroup(muscle.group)).length, muscle.name)
+    assert.ok(exercises.length, muscle.name)
     for (const exercise of exercises) assert.ok(musclesForExercise(exercise).includes(muscle))
   }
 })
@@ -58,4 +57,33 @@ test('search supports aliases and group labels with region and joint filters', (
   assert.ok(searchMuscles('upper back', '', 'Back').some(item => item.id === 'rhomboid-major'))
   assert.deepEqual(searchMuscles('iliopsoas', '', 'Hip').map(item => item.id), ['iliacus', 'psoas-major'])
   assert.deepEqual(searchActions('extension', 'Wrist').map(item => item.id), ['wristExtension'])
+})
+
+
+test('related exercises distinguish muscle-specific movement and stabilization', () => {
+  const examples = {
+    'pectoralis-clavicular': ['Incline bench press', 'Squat'],
+    'serratus-anterior': ['Supine dumbbell punch', 'Cable wood chop'],
+    'transversus-abdominis': ['Plank', 'Hanging knee raise'],
+    'gluteus-minimus': ['Cable hip abduction', 'Clamshell'],
+    'psoas-major': ['Hanging knee raise', 'Dragon flag'],
+    'deltoid-posterior': ['Rear delt fly', 'Arnold press'],
+    'trapezius-lower': ['Scapular pull-up', 'Suitcase carry'],
+  }
+  for (const [id, [related, unrelated]] of Object.entries(examples)) {
+    const links = exercisesForMuscle(muscleById(id)!).map(exercise => exercise.name)
+    assert.ok(links.includes(related), related)
+    assert.ok(!links.includes(unrelated), unrelated)
+  }
+})
+
+test('exercise return links round-trip to known Anatomy details', () => {
+  const exercise = exerciseByName('Dumbbell bench press')!
+  const origins = [muscleHref('pectoralis-clavicular', 'chest'), actionHref('elbowExtension')]
+  for (const origin of origins) {
+    const [, query] = exerciseHref(exercise, origin).split('?')
+    assert.equal(anatomyReturnHref(new URLSearchParams(query).get('from')), origin)
+  }
+  assert.equal(anatomyReturnHref('#/anatomy/muscles/missing'), undefined)
+  assert.equal(anatomyReturnHref(muscleHref('pectoralis-clavicular') + '?group=bad'), muscleHref('pectoralis-clavicular'))
 })

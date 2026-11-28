@@ -4,7 +4,7 @@ import { jointActionLabels } from './jointActions.ts'
 import { regions, type MuscleEntry, type Region } from './anatomy/muscles.ts'
 import {
   actionById, actionHref, anatomyActions, anatomyDisclaimer, exerciseHref, exercisesForAction,
-  exercisesForGroup, exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction,
+  exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction,
   searchActions, searchMuscles,
 } from './anatomy/reference.ts'
 import { Icon } from './scene'
@@ -28,7 +28,7 @@ function Detail({ name, back, children }: { name: string; back: string; children
     <>
       <div className="detail-title">
         <a className="back" href={back} aria-label="Back to Anatomy"><Icon name="left" size={25} /></a>
-        <h1>{name}</h1>
+        <h1 tabIndex={-1}>{name}</h1>
       </div>
       <article className="panel library-detail" aria-label={name}>
         {children}
@@ -38,10 +38,10 @@ function Detail({ name, back, children }: { name: string; back: string; children
   )
 }
 
-function MuscleDetail({ muscle, back }: { muscle: MuscleEntry; back: string }) {
+function MuscleDetail({ muscle, group }: { muscle: MuscleEntry; group: Muscle | '' }) {
   const exercises = exercisesForMuscle(muscle)
   return (
-    <Detail name={muscle.name} back={back}>
+    <Detail name={muscle.name} back={groupHref(group)}>
       <p className="form-note">{muscle.region} · <a className="reference-link" href={groupHref(muscle.group)}>{muscleLabels[muscle.group]}</a></p>
       <p>Also called {muscle.aliases.join(', ')}</p>
       <h2>Location</h2>
@@ -60,15 +60,11 @@ function MuscleDetail({ muscle, back }: { muscle: MuscleEntry; back: string }) {
       )}
       <h2>Training notes</h2>
       <ul>{muscle.notes.map(note => <li key={note}>{note}</li>)}</ul>
-      <h2>{exercises.length ? 'Related exercises' : 'Exercises for this group'}</h2>
-      <p className="form-note">
-        {exercises.length
-          ? 'These exercises share a library muscle group and a joint action. Individual muscle involvement varies with technique.'
-          : 'The library tags these exercises for the overall muscle group.'}
-      </p>
+      <h2>Related exercises</h2>
+      <p className="form-note">These exercises can use this muscle for movement or stability. Its contribution varies with technique.</p>
       <ul>
-        {(exercises.length ? exercises : exercisesForGroup(muscle.group)).map(exercise => (
-          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise)}>{exercise.name}</a></li>
+        {exercises.map(exercise => (
+          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, muscleHref(muscle.id, group))}>{exercise.name}</a></li>
         ))}
       </ul>
     </Detail>
@@ -93,7 +89,7 @@ function ActionDetail({ action }: { action: NonNullable<ReturnType<typeof action
       <p className="form-note">Library exercises tagged for this action may produce it or train the muscles that resist it.</p>
       <ul>
         {exercisesForAction(action.id).map(exercise => (
-          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise)}>{exercise.name}</a></li>
+          <li key={exercise.name}><a className="reference-link" href={exerciseHref(exercise, actionHref(action.id))}>{exercise.name}</a></li>
         ))}
       </ul>
     </Detail>
@@ -112,13 +108,13 @@ export function Anatomy({ tab, id, initialGroup }: { tab: string; id: string; in
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail muscle={muscle} back={groupHref(initialGroup)} /> : action ? <ActionDetail action={action} /> : (
+      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} /> : action ? <ActionDetail action={action} /> : (
         <>
           <div className="detail-title">
             <a className="back" href="#/workouts" aria-label="Back to Workouts"><Icon name="left" size={25} /></a>
-            <h1>Anatomy</h1>
+            <h1 tabIndex={-1}>Anatomy</h1>
           </div>
-          {id && <p className="form-note">Anatomy entry unavailable.</p>}
+          {(id || (tab && tab !== 'muscles' && tab !== 'actions')) && <p className="form-note" role="status">Anatomy entry unavailable.</p>}
           <nav className="reference-tabs" aria-label="Anatomy sections">
             <a href="#/anatomy/muscles" aria-current={!showingActions ? 'page' : undefined}>Muscles</a>
             <a href="#/anatomy/actions" aria-current={showingActions ? 'page' : undefined}>Joint actions</a>

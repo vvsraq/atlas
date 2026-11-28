@@ -46,9 +46,32 @@ function hasGroup(exercise: Exercise, group: Muscle) {
   return exercise.primary.includes(group) || exercise.secondary.includes(group)
 }
 
+// Coverage tags describe the whole exercise. These exceptions distinguish
+// particular muscles that share a group or contribute through bracing.
+const specificExercises: Record<string, readonly string[]> = {
+  'pectoralis-minor': ['Push-up plus', 'Supine dumbbell punch'],
+  'serratus-anterior': ['Push-up plus', 'Supine dumbbell punch'],
+  'transversus-abdominis': ['Dead bug', 'High plank', 'Plank', 'Side plank', 'Suitcase carry', 'Suitcase march'],
+  'piriformis': ['Clamshell', 'Fire hydrant'],
+  'sartorius': ['Mountain climber', 'Standing leg curl'],
+}
+const indirectExercises: Record<string, readonly string[]> = {
+  'deltoid-posterior': ['Arnold press'],
+  'infraspinatus': ['Arnold press'],
+  'teres-minor': ['Arnold press'],
+  'gluteus-minimus': ['Clamshell'],
+  'tensor-fasciae-latae': ['Clamshell'],
+  'psoas-major': ['Dead bug', 'Dragon flag', 'Reverse crunch'],
+  iliacus: ['Dead bug', 'Dragon flag', 'Reverse crunch'],
+  'trapezius-lower': ['Farmer carry', 'Suitcase carry'],
+}
+
 function matchesMuscle(exercise: Exercise, muscle: MuscleEntry) {
+  const specific = specificExercises[muscle.id]
+  if (specific) return specific.includes(exercise.name)
   return hasGroup(exercise, muscle.group) &&
-    muscle.actions.some(action => exercise.actions.includes(action))
+    muscle.actions.some(action => exercise.actions.includes(action)) &&
+    !indirectExercises[muscle.id]?.includes(exercise.name)
 }
 
 export const musclesForExercise = (exercise: Exercise) =>
@@ -64,4 +87,21 @@ const groupSearch = (group: Muscle | '') => group ? '?group=' + group : ''
 export const muscleHref = (id: string, group: Muscle | '' = '') => '#/anatomy/muscles/' + id + groupSearch(group)
 export const actionHref = (id: JointAction) => '#/anatomy/actions/' + id
 export const groupHref = (group: Muscle | '') => '#/anatomy/muscles' + groupSearch(group)
-export const exerciseHref = (exercise: Exercise) => '#/library/' + encodeURIComponent(exercise.name)
+export function exerciseHref(exercise: Exercise, anatomyOrigin?: string) {
+  const href = '#/library/' + encodeURIComponent(exercise.name)
+  return anatomyOrigin ? href + '?' + new URLSearchParams({ from: anatomyOrigin }) : href
+}
+
+export function anatomyReturnHref(from: string | null) {
+  if (!from) return undefined
+  const [path, search] = from.split('?')
+  const [hash, screen, tab, id, ...extra] = path.split('/')
+  if (hash !== '#' || screen !== 'anatomy' || !id || extra.length) return undefined
+  const action = tab === 'actions' ? actionById(id) : undefined
+  if (action) return actionHref(action.id)
+  if (tab === 'muscles' && muscleById(id)) {
+    const group = new URLSearchParams(search).get('group') ?? ''
+    return muscleHref(id, Object.hasOwn(muscleLabels, group) ? group as Muscle : '')
+  }
+  return undefined
+}
