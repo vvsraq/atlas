@@ -3,15 +3,16 @@ name: Deploy Atlas to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
 
 concurrency:
-  group: atlas-pages
+  group: ${{ github.event_name == 'pull_request' && format('atlas-pr-{0}', github.event.pull_request.number) || 'atlas-pages' }}
   cancel-in-progress: true
 
 jobs:
@@ -30,16 +31,26 @@ jobs:
         working-directory: pwa
         env:
           VITE_BUILD_ID: ${{ github.sha }}
+      - run: npx playwright install --with-deps chromium
+        working-directory: pwa
+      - run: npm run test:e2e
+        working-directory: pwa
       - name: Retain access to the previous journal
         run: |
           node --test tests/*.test.js
           node scripts/build.js --web-only
           cp -a dist/web pwa/dist/classic
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
         with:
           path: pwa/dist
   deploy:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:

@@ -17,6 +17,10 @@ npm run build
 npm run preview
 ```
 
+## Browser tests
+
+From `pwa/`, run `npx playwright install chromium`, then `npm run build && npm run test:e2e`. The suite serves the production build under `/atlas/` and checks journal persistence and offline Nutrition in mobile-emulated Chromium. Pull requests to `main` run the suite without deploying.
+
 ## GitHub Pages
 
 The Pages action checks and builds the app from `main` and publishes `pwa/dist`. It embeds the full commit SHA in the app and serves it from `build.json`. The manifest, icons, worker and assets load relative to the project URL. Direct links such as `#/nutrition` work on refresh under the GitHub Pages project base path.
