@@ -38,7 +38,7 @@ function sameSet(a: DraftSet, b: DraftSet) {
   return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight)
 }
 
-function mergeSet(base: DraftSet | null, local: DraftSet | null, stored: DraftSet | null): DraftSet | null {
+function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T | null): T | null {
   if (!local && !stored) return null
   if (!local && stored) {
     if (!base) return stored
@@ -51,14 +51,14 @@ function mergeSet(base: DraftSet | null, local: DraftSet | null, stored: DraftSe
   if (!local || !stored) return null
   const origin = base ?? stored
   return {
-    id: local.id,
+    ...local,
     exercise: mergeValue(origin.exercise, local.exercise, stored.exercise),
     reps: mergeValue(origin.reps, local.reps, stored.reps),
     weight: mergeValue(origin.weight, local.weight, stored.weight),
   }
 }
 
-function mergeSets(baseSets: DraftSet[], localSets: DraftSet[], storedSets: DraftSet[]) {
+function mergeSets<T extends DraftSet>(baseSets: T[], localSets: T[], storedSets: T[]) {
   const baseMap = new Map(baseSets.map(set => [set.id, set]))
   const localMap = new Map(localSets.map(set => [set.id, set]))
   const storedMap = new Map(storedSets.map(set => [set.id, set]))
@@ -71,7 +71,7 @@ function mergeSets(baseSets: DraftSet[], localSets: DraftSet[], storedSets: Draf
   for (const set of storedSets) {
     if (!seen.has(set.id)) ids.push(set.id)
   }
-  const merged: DraftSet[] = []
+  const merged: T[] = []
   for (const id of ids) {
     const next = mergeSet(baseMap.get(id) ?? null, localMap.get(id) ?? null, storedMap.get(id) ?? null)
     if (next) merged.push(next)
@@ -89,6 +89,14 @@ export function mergeDraft(base: DraftWorkout | null, local: DraftWorkout, store
     day: mergeValue(origin.day, local.day, stored.day),
     name: mergeValue(origin.name, local.name, stored.name),
     sets: mergeSets(origin.sets, local.sets, stored.sets),
+  }
+}
+
+export function mergeSavedWorkout(base: Workout, local: Workout, stored: Workout): Workout {
+  return {
+    ...stored,
+    name: mergeValue(base.name, local.name, stored.name),
+    sets: mergeSets(base.sets, local.sets, stored.sets),
   }
 }
 

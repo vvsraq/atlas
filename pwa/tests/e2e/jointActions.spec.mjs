@@ -96,3 +96,52 @@ test('older workouts with unknown exercise names stay in history', async ({ page
   await page.getByRole('button', { name: /^Older test workout/ }).click()
   await expect(dialog(page)).toContainText('Custom test exercise')
 })
+
+test('a saved workout edit in another tab preserves a removed set and its updated coverage', async ({ page, context }) => {
+  const now = new Date('2026-01-07T15:00:00Z')
+  await page.clock.setFixedTime(now)
+  await page.goto('./')
+  await button(page, 'Demo data').click()
+  await button(dialog(page), 'Open My Journal').click()
+  await expect(dialog(page)).toBeHidden()
+  await button(page, 'Start Workout').click()
+
+  const editor = dialog(page)
+  await editor.getByLabel('Workout name').fill('Shared test workout')
+  await editor.getByLabel('Exercise', { exact: true }).first().fill('Squat')
+  await editor.getByLabel('Reps', { exact: true }).first().fill('8')
+  await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('60')
+  await button(editor, 'Add Set').click()
+  await editor.getByLabel('Exercise', { exact: true }).nth(1).fill('Bicep curl')
+  await editor.getByLabel('Reps', { exact: true }).nth(1).fill('10')
+  await editor.getByLabel('Weight (lb)', { exact: true }).nth(1).fill('15')
+  await button(editor, 'Save Workout').click()
+  await expect(editor).toBeHidden()
+
+  const other = await context.newPage()
+  await other.clock.setFixedTime(now)
+  await other.goto('./#/workouts')
+  const historyRow = tab => tab.getByRole('button', { name: /^Shared test workout/ })
+  for (const tab of [page, other]) {
+    await historyRow(tab).click()
+    await button(dialog(tab), 'Edit Workout').click()
+  }
+
+  await button(dialog(other), 'Remove set 2').click()
+  await button(dialog(other), 'Save Workout').click()
+  await expect(dialog(other)).toBeHidden()
+
+  await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('65')
+  await button(editor, 'Save Workout').click()
+  await expect(editor).toBeHidden()
+  await page.reload()
+  await historyRow(page).click()
+  await expect(editor).toContainText('8 reps · 65 lb')
+  await expect(editor.getByText('Bicep curl', { exact: true })).toHaveCount(0)
+  await button(editor, 'Close').click()
+
+  await nav(page, 'Progress').click()
+  const coverage = page.getByRole('region', { name: 'Joint Action Coverage', exact: true })
+  await expect(button(coverage, 'Hip extension 1 set')).toBeVisible()
+  await expect(coverage.getByRole('button', { name: /Elbow flexion/ })).toHaveCount(0)
+})

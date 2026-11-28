@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadState, saveEntry, storageKey, type Workout } from '../src/data.ts'
 import {
-  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey,
+  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey,
   type DraftWorkout,
 } from '../src/session.ts'
 
@@ -117,4 +117,15 @@ test('finishing a resumed workout records both sets once', () => {
     ['Test press', 10, 40],
     ['Test row', 8, 60],
   ])
+})
+
+test('saved workout edits preserve remote field changes and removed sets', () => {
+  const [first] = press.sets
+  const local = { ...press, sets: [{ ...first, weight: 45 }, press.sets[1]] }
+  const stored = { ...press, name: 'Updated workout', sets: [{ ...first, reps: 11 }] }
+
+  assert.deepEqual(mergeSavedWorkout(press, local, stored), {
+    ...stored,
+    sets: [{ ...first, reps: 11, weight: 45 }],
+  })
 })

@@ -117,3 +117,49 @@ test('cancelling a valid restore keeps newer current entries and totals after re
   expect(await snapshot(page)).toBe(current)
   await expectJournal(page, '525', 'Newer test meal')
 })
+
+test('restore reports a quota error clearing drafts and succeeds on retry', async ({ page }) => {
+  await fillJournal(page)
+  const original = JSON.parse(await snapshot(page))
+  await openBackup(page)
+  const file = await exportBackup(page)
+  await button(dialog(page), 'Close').click()
+  await addMeal(page, 'Newer test meal', '100')
+  await nav(page, 'Home').click()
+  await button(page, 'Start Workout').click()
+  await dialog(page).getByLabel('Workout name').fill('Keep this draft on cleanup failure')
+  await button(dialog(page), 'Close').click()
+
+  const sessionKey = 'atlas.os.react.session.v1'
+  const readDrafts = () => page.evaluate(key => localStorage.getItem(key), sessionKey)
+  const before = await readDrafts()
+  expect(before).toContain('Keep this draft on cleanup failure')
+  await page.evaluate(key => {
+    const setItem = Storage.prototype.setItem
+    window.failDraftCleanup = true
+    Storage.prototype.setItem = function (itemKey, value) {
+      if (window.failDraftCleanup && itemKey === key) {
+        const sessions = JSON.parse(value)
+        if (sessions.sample === null && sessions.personal === null) {
+          throw new DOMException('Mock draft storage quota', 'QuotaExceededError')
+        }
+      }
+      return setItem.call(this, itemKey, value)
+    }
+  }, sessionKey)
+
+  await openBackup(page)
+  await importBackup(page, file)
+  await button(dialog(page), 'Restore backup').click()
+  await expect(dialog(page).getByRole('alert')).toContainText('The journal was restored. Atlas.OS could not clear workouts in progress.')
+  await expect(page.getByText('Backup restored', { exact: true })).toHaveCount(0)
+  expect(JSON.parse(await snapshot(page))).toEqual(original)
+  expect(await readDrafts()).toBe(before)
+
+  await page.evaluate(() => { window.failDraftCleanup = false })
+  await button(dialog(page), 'Restore backup').click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(page.getByRole('status')).toHaveText('Backup restored')
+  expect(JSON.parse(await readDrafts())).toEqual({ sample: null, personal: null })
+  expect(JSON.parse(await snapshot(page))).toEqual(original)
+})

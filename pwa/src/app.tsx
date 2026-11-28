@@ -10,7 +10,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, putSession, saveSessions, sessionKey, type DraftWorkout, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
@@ -98,10 +98,11 @@ export function App() {
     if(next==='alfred')setChatId('')
     if(getRoute()!==next)window.location.hash=link(next)
   }
-  async function persist(edit:(latest:State)=>State,message?:string,signal?:AbortSignal) {
+  async function persist(edit:(latest:State)=>State|undefined,message?:string,signal?:AbortSignal) {
     const update=()=>{
       if(signal?.aborted)return false
       const next=edit(loadState(localStorage))
+      if(!next)return false
       localStorage.setItem(storageKey,JSON.stringify(next))
       setState(next)
       setStorageError('')
@@ -115,12 +116,19 @@ export function App() {
       return false
     }
   }
-  async function restoreBackup(backup:State,signal:AbortSignal) {
-    if(!await persist(()=>backup,'Backup restored',signal))return false
-    writeSessions(emptySessions())
-    setDay(backup.demo?demoDay:dateKey())
+  async function restoreBackup(backup: State, signal: AbortSignal) {
+    setNotice('')
+    if (!await persist(() => backup, undefined, signal)) return false
+
+    setDay(backup.demo ? demoDay : dateKey())
     setChatId('')
     setPrompt('')
+    if (!writeSessions(emptySessions())) {
+      setStorageError('The journal was restored. Atlas.OS could not clear workouts in progress. Free some storage and retry.')
+      return false
+    }
+
+    setNotice('Backup restored')
     close()
     return true
   }
@@ -171,6 +179,29 @@ export function App() {
     if(!await saveJournal(latest=>({workouts:saveEntry(latest.workouts,saved)}),'Workout saved'))return
     writeSession(state.demo,null)
     go('workouts')
+  }
+  async function editSavedWorkout(base: Workout, entry: Workout) {
+    const key = state.demo ? 'sample' : 'personal'
+    const saved = await persist(latest => {
+      const journal = latest[key]
+      const stored = journal.workouts.find(item => item.id === base.id)
+      if (!stored) {
+        setStorageError('This workout was removed in another tab.')
+        return
+      }
+
+      const merged = mergeSavedWorkout(base, entry, stored)
+      if (!merged.sets.length) {
+        setStorageError('The combined edits would leave this workout without any sets. Reopen it and try again.')
+        return
+      }
+
+      return {
+        ...latest,
+        [key]: { ...journal, workouts: saveEntry(journal.workouts, merged) },
+      }
+    }, 'Workout saved')
+    if (saved) go('workouts')
   }
   function saveJournal(change:(latest:Journal)=>Partial<Journal>,message?:string) {
     const key=state.demo?'sample':'personal'
@@ -249,7 +280,20 @@ export function App() {
         return {title:modal.resumed?'Resume Workout':'Start Workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} workout={draft} onDraft={next=>{writeSession(state.demo,next)}} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
-      case 'workout': return {title:'Edit Workout',content:<WorkoutForm day={workout?.day??day} demo={state.demo} workout={workout} onSave={async entry=>{if(await saveJournal(latest=>({workouts:saveEntry(latest.workouts,entry)}),'Workout saved'))go('workouts')}}/>}
+      case 'workout': {
+        if (!workout) return
+        return {
+          title: 'Edit Workout',
+          content: (
+            <WorkoutForm
+              day={workout.day}
+              demo={state.demo}
+              workout={workout}
+              onSave={entry => editSavedWorkout(workout, entry)}
+            />
+          ),
+        }
+      }
       case 'joint-action': {
         const movement = modal.movement!
         const sets = coverage?.movements.find(([action]) => action === movement)?.[1] ?? []
