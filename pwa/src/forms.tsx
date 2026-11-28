@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
+import { equipmentLabels } from './exercises/catalog'
+import { suggestExercises } from './exercises/query'
 import { exerciseLibrary } from './jointActions'
 import { Icon } from './scene'
 import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
@@ -61,6 +63,7 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>void;onDiscard?:()=>void
 }) {
   const libraryId = useId()
+  const [focusedSet,setFocusedSet]=useState<string|null>(null)
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
   const [error,setError]=useState('')
@@ -101,17 +104,25 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
     {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}
     <datalist id={libraryId}>
-      {exerciseLibrary.map(({ name }) => <option key={name} value={name} />)}
+      {[...exerciseLibrary].sort((a,b)=>a.name.localeCompare(b.name)).map(({ name }) => <option key={name} value={name} />)}
     </datalist>
-    {sets.map((set,index)=><fieldset key={set.id+'-'+epoch}>
+    {sets.map((set,index)=>{
+      const open=focusedSet===set.id
+      const ideas=open?suggestExercises(set.exercise):[]
+      return <fieldset key={set.id+'-'+epoch}>
       <legend>Set {index+1}</legend>
-      <label>Exercise<input name={set.id+'-exercise'} list={libraryId} defaultValue={set.exercise} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
+      <div>
+        <label>Exercise<input name={set.id+'-exercise'} list={libraryId} value={set.exercise} aria-autocomplete="list" aria-expanded={open&&ideas.length>0} onFocus={()=>setFocusedSet(set.id)} onBlur={()=>window.setTimeout(()=>setFocusedSet(current=>current===set.id?null:current),150)} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
+        {open && <div className="suggestion-list" role="listbox" aria-label="Exercise suggestions">
+          {ideas.length ? ideas.map(item => <button type="button" role="option" aria-selected={false} key={item.name} onMouseDown={event=>event.preventDefault()} onClick={()=>changeSet(set.id,{exercise:item.name})}><span>{item.name}</span><small>{equipmentLabels[item.equipment]}</small></button>) : <p className="form-note">No library match. You can still log this name.</p>}
+        </div>}
+      </div>
       <div className="form-grid">
         <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>
       </div>
       {sets.length>1 && <button type="button" className="text-button" onClick={()=>publish(latest.current.name,latest.current.sets.filter(item=>item.id!==set.id))}>Remove set {index+1}</button>}
-    </fieldset>)}
+    </fieldset>})}
     <button type="button" className="secondary" onClick={()=>publish(latest.current.name,[...latest.current.sets,defaultSet()])}><Icon name="plus" size={17}/>Add Set</button>
     {error&&<p className="error" role="alert">{error}</p>}
     <button type="submit" className="primary">Save Workout</button>

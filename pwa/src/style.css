@@ -299,3 +299,44 @@ main { min-width: 0; }
 .joint-action-coverage .form-note { margin-block: 3px 7px; }
 .joint-action-coverage .row { min-height: 44px; }
 .joint-action-coverage .row-end { white-space: nowrap; }
+
+.exercise-library .detail-title { height: auto; min-height: 29px; align-items: flex-start; }
+.exercise-library .detail-title h1 { overflow-wrap: anywhere; }
+.library-note { margin: 0 2px; }
+.library-tools { display: grid; gap: 8px; min-width: 0; }
+.library-tools label, .library-filters label { display: grid; gap: 5px; min-width: 0; color: #dad9e4; font-size: 13px; }
+.library-tools input, .library-tools select, .library-filters select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 9px;
+  background: #070709;
+  border: 1px solid #3d3d49;
+  padding: 10px;
+  font-size: 16px;
+  color: #f5f5f7;
+}
+.library-filters { display: grid; gap: 8px; padding: 10px 12px 12px; }
+.exercise-library .row { min-height: 44px; }
+.library-detail { display: grid; gap: 8px; padding: 12px 13px 14px; min-width: 0; }
+.library-detail h2 { margin-top: 4px; }
+.library-detail p, .library-detail li { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.library-detail ul, .library-detail ol { margin: 0; padding-left: 1.15rem; }
+.library-detail li + li { margin-top: 4px; }
+.suggestion-list { display: grid; gap: 4px; margin-top: 6px; }
+.suggestion-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+  border: 1px solid #353540;
+  border-radius: 9px;
+  padding: 7px 9px;
+  background: #14141a;
+  color: #f5f5f7;
+}
+.suggestion-list button span { min-width: 0; overflow-wrap: anywhere; }
+.suggestion-list small { flex-shrink: 0; color: var(--dim); font-size: 11px; }
