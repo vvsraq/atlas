@@ -1,17 +1,30 @@
-# Run Atlas.OS on your phone
+# Atlas.OS
 
-Atlas remains the same browser app and SwiftUI iOS host. This release adds a manifest, icons and an offline worker to the browser build. Your existing data stays with the browser origin it was recorded on. Use Privacy & Account → Export data and Import backup if you want to move it to the phone’s browser.
+Atlas.OS is a phone-first journal for workouts, nutrition, steps, sleep and hydration. The React, TypeScript and Vite app lives in [pwa](pwa/). Its [screen inventory](pwa/REFERENCE.md) maps the six visual references to routes and controls.
+
+## Run locally
+
+Use Node 24.
+
+```sh
+cd pwa
+npm ci
+npm run dev
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run preview
+```
 
 ## GitHub Pages
 
-Create or connect an Atlas.OS repository. Use the supplied clean source snapshot if publishing a new GitHub repository. It excludes local history, personal reference images, personal demo fields, exports, and credentials. Commit the source to `main`, including `.github/workflows/pages.yml`, then set Settings → Pages → Build and deployment → Source to GitHub Actions. Run the Deploy Atlas to GitHub Pages workflow if the initial push preceded that setting.
+The Pages action checks and builds the app from `main` and publishes `pwa/dist`. It embeds the full commit SHA in the app and serves it from `build.json`. The manifest, icons, worker and assets load relative to the project URL. Direct links such as `#/nutrition` work on refresh under the GitHub Pages project base path.
 
-Every production build uses `node scripts/build.js --web-only`. CI tests the source and publishes only `dist/web`. The manifest, worker and assets are relative to the site root so project sites work under a repository path. Open the published root and then directly open and reload `<published-root>/#nutrition`.
+The previous app is available under [Classic](https://vvsraq.github.io/atlas/classic/). Its browser records stay in their existing storage key and are accessible on the same browser and origin. The React app uses a separate journal.
 
 ## Install on iPhone
 
-Open the HTTPS link in Safari. Use Share → Add to Home Screen, enable Open as Web App if shown, then select Add. Use the icon from the home screen. Verify the top status area and home indicator, open Nutrition and log a meal, then open Alfred and check that the keyboard leaves its composer accessible. Relaunch from the icon and verify your test entry is still present.
+Open the [Pages site](https://vvsraq.github.io/atlas/) in Safari. Choose Share → Add to Home Screen. Enable Open as Web App if shown, tap Add, and launch Atlas.OS from its icon.
 
-## Hosting
-
-Static hosting serves tracking, local storage, offline load after the first visit, and on-device Alfred. Connected Alfred uses a separate authenticated HTTPS backend. Keep provider credentials server-side. The Apple Health and local notification bridges belong to the separate Xcode app.
+Demo data opens first. Start in Demo to try the flows, or select **Demo data → Open My Journal** to log your own entries. Entries are stored on this device in this browser or installed app. Live AI, account sync, cloud backup, and wearable integrations are unavailable. Alfred generates local summaries from the active journal.

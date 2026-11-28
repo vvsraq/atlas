@@ -1,0 +1,159 @@
+import { useState } from 'react'
+import { demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals } from './data'
+import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
+
+export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
+type HomeProps = Dashboard & {name:string; workoutDone:boolean; go:(route:string)=>void; action:(key:string)=>void}
+const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
+const ratio = (value:number, goal:number, unit='') => fmt(value)+(goal?' / '+fmt(goal):'')+(unit?' '+unit:'')
+export function Home({day,setDay,totals,goals,log,demo,name,workoutDone,go,action}:HomeProps) {
+  return <div className="home screen">
+    <div className="screen-heading"><p>{formatDate(day)}</p><h1>Good morning{name?', '+name:''}.</h1></div>
+    <Calendar day={day} change={setDay}/>
+    <section className="panel training">
+      <button className="training-link" type="button" onClick={()=>go('workouts')}><span>{demo && day===demoDay?'Today’s Training':'Training'}</span><Icon name="right" size={19}/><strong>{demo && day===demoDay?'Torso':'Workout'}</strong><small>{demo && day===demoDay?'Back • Shoulders • Chest':'Log a training session'}</small></button>
+      <button className="start" type="button" onClick={()=>action('workout')}><Icon name="play" size={15}/>Start Workout</button>
+    </section>
+    <div className="grid two">
+      <Metric name="Steps" icon="steps" value={log.steps??0} target={goals.steps} onClick={()=>go('steps')} large/>
+      <Metric name="Calories" icon="calories" value={totals.calories} target={goals.calories} onClick={()=>go('calories')} large/>
+    </div>
+    <Macros totals={totals} goals={goals} open={()=>go('nutrition')}/>
+    <section className="panel list overview">
+      <SectionTitle title="Daily Overview" onClick={()=>go('progress')}/>
+      <Row icon="workouts" label="Workout" end={complete(workoutDone)} onClick={()=>go('workouts')}/>
+      <Row icon="steps" label={goals.steps?`Steps (${fmt(goals.steps)})`:'Steps'} end={complete(goals.steps>0 && (log.steps??0)>=goals.steps)} onClick={()=>action('steps')}/>
+      <Row icon="nutrition" label={goals.calories?`Nutrition (${fmt(goals.calories)} kcal)`:'Nutrition'} end={complete(goals.calories>0 && totals.calories>=goals.calories)} onClick={()=>go('nutrition')}/>
+      <Row icon="sleep" label={goals.sleep?`Sleep (${goals.sleep} hr)`:'Sleep'} end={complete(log.sleep!==undefined && (!goals.sleep || log.sleep>=goals.sleep))} onClick={()=>action('sleep')}/>
+      <Row icon="water" label={goals.water?`Hydration (${goals.water} gal)`:'Hydration'} end={complete(log.water!==undefined && (!goals.water || log.water>=goals.water))} onClick={()=>action('water')}/>
+    </section>
+  </div>
+}
+
+export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,openTotals}:Dashboard & {
+  meals:Meal[]; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void
+}) {
+  return <div className="nutrition screen">
+    <div className="screen-heading"><p>{formatDate(day)}</p><h1>Nutrition</h1></div>
+    <Calendar day={day} change={setDay}/>
+    <button className="panel intake" onClick={()=>go('calories')}><span><small>Today’s Intake</small><strong>{fmt(totals.calories)} kcal</strong>{goals.calories>0 && <span>/ {fmt(goals.calories)} kcal</span>}</span>
+      <Ring value={percent(totals.calories,goals.calories)} size={60} stroke={6}><b>{goals.calories>0?percent(totals.calories,goals.calories)+'%':<Icon name="nutrition"/>}</b></Ring>
+    </button>
+    <Macros totals={totals} goals={goals} open={openTotals}/>
+    <section className="panel list meals"><SectionTitle title="Meals" onClick={openMeals}/>
+      {meals.length ? meals.map(meal=><button key={meal.id} className="meal" onClick={()=>openMeal(meal)}>
+        {meal.photo ? <img src={asset(meal.photo)} alt=""/> : <span className="meal-placeholder"><Icon name="nutrition" size={23}/></span>}
+        <span className="meal-text"><strong>{meal.name}</strong>{meal.calories!==undefined && <span>{fmt(meal.calories)} kcal</span>}
+        {macros.some(({key})=>meal[key]!==undefined) && <small>{macros.filter(({key})=>meal[key]!==undefined).map(({key})=>key==='fat'?'F '+fmt(meal[key]!)+' g':key[0].toUpperCase()+' '+fmt(meal[key]!)+' g').join(' • ')}</small>}</span><Icon name="right" size={18}/>
+      </button>) : <div className="empty">No meals logged for this day. <button className="text-button" onClick={openMeals}>Log Meal</button></div>}
+    </section>
+    <section className="panel list overview"><SectionTitle title="Daily Overview" onClick={openTotals}/>
+      {[{key:'calories',title:'Calories'} as const,...macros].map(({key,title})=><Row key={key} icon={key} label={`${title} (${ratio(totals[key],goals[key],key==='calories'?'kcal':'g')})`} end={<Ring value={percent(totals[key],goals[key])} size={15} stroke={2}/>} onClick={openTotals}/>)}
+    </section>
+  </div>
+}
+
+const stepBars=[50,42,39,40,55,98,105,290,650,492,305,225,452,963,1208,1490,2260,1345,1470,783,320,265,286,108]
+const caloriePoints=[50,120,120,150,200,250,290,340,390,420,440,470,490,550,650,750,800,820,820,870,910,940,1060,1170,1210,1270,1320,1390,1540,1590,1640,1680,1810,1910,1980,2000,2080,2150,2200,2250,2340]
+const hours=['12 AM','3 AM','6 AM','9 AM','12 PM','3 PM','6 PM','9 PM']
+
+function Chart({type,sample,goal}:{type:'bars'|'area';sample:boolean;goal:number}) {
+  const [selected,setSelected]=useState(caloriePoints.length-1)
+  if (!sample) return <p className="chart-empty">No hourly readings for this date.</p>
+  const area=type==='area'
+  const width=342, left=32, right=338, top=11, bottom=area?122:104
+  const max=area?2800:2500, ticks=area?7:5
+  const points=caloriePoints.map((value,index)=>[left+(right-left)*index/(caloriePoints.length-1),bottom-(bottom-top)*value/max])
+  const line=points.map(([x,y])=>`${x},${y}`).join(' ')
+  const [dotX,dotY]=points[selected]
+  return <svg className={'chart '+type} viewBox={`0 0 ${width} ${bottom+18}`} role="img" aria-label={area?'Demo cumulative calorie burn': 'Demo hourly steps'}>
+    <defs><linearGradient id={type+'-fill'} x2="0" y2="1"><stop stopColor="#858ce5" stopOpacity=".83"/><stop offset="1" stopColor="#373b63" stopOpacity=".17"/></linearGradient><linearGradient id="step-fill" x2="0" y2="1"><stop stopColor="#b8bdf8"/><stop offset="1" stopColor="#9298ec"/></linearGradient></defs>
+    {Array.from({length:ticks+1},(_,index)=>{
+      const y=top+(bottom-top)*index/ticks
+      return <g key={index}><text x={left-5} y={y+3.2} textAnchor="end">{fmt(max-(max/ticks)*index)}</text><line x1={left} x2={right} y1={y} y2={y} className={index===0 && area && goal===2800?'guide':''}/></g>
+    })}
+    {hours.map((hour,index)=><text key={hour} x={left+(right-left)*(index*3+.55)/24} y={bottom+14} textAnchor="middle">{hour}</text>)}
+    {area ? <>
+      <polygon points={`${left},${bottom} ${line} ${right},${bottom}`} fill="url(#area-fill)"/>
+      <polyline points={line} fill="none" stroke="#b0b8ff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
+      <circle cx={dotX} cy={dotY} r="3.2" fill="#c9cdfb"/>
+      <g transform={`translate(${Math.max(left,Math.min(dotX-29,right-55))},${dotY-19})`}><rect width="57" height="16" rx="3" fill="#0c0d10" stroke="#85889c" strokeWidth=".75"/><text x="28.5" y="11" textAnchor="middle">{fmt(caloriePoints[selected])} kcal</text></g>
+      {points.map(([x],index)=><rect key={index} x={x-5} y={top} width="10" height={bottom-top} fill="transparent" onPointerDown={()=>setSelected(index)}/>)}
+    </> : stepBars.map((value,index)=>{
+      const amount=(bottom-top)*value/max
+      return <rect key={index} x={left+3+index*(right-left)/24} y={bottom-amount} width="7.8" height={amount} rx="1.5" fill="url(#step-fill)"/>
+    })}
+  </svg>
+}
+
+export function Steps({day,log,goals,demo,go,action,info}:Dashboard & {go:(route:string)=>void;action:(key:string)=>void;info:(title:string,text:string)=>void}) {
+  const steps=log.steps??0, sample=demo && day===demoDay
+  return <div className="steps screen wide">
+    <div className="detail-title"><button className="back" aria-label="Back to Home" onClick={()=>go('')}><Icon name="left" size={25}/></button><h1>Steps</h1></div>
+    <p className="steps-date">{formatDate(day)}</p>
+    <div className="steps-hero"><Ring value={percent(steps,goals.steps)} size={189} stroke={15}>
+      <Icon name="walk" size={33}/><strong>{fmt(steps)}</strong>{goals.steps>0 && <><span>/ {fmt(goals.steps)}</span><small>{percent(steps,goals.steps)}% Complete</small></>}
+    </Ring></div>
+    <div className="grid three step-stats">
+      {([{name:'Goal',value:goals.steps,icon:'steps',open:()=>action('goals')},{name:'Completed',value:steps,icon:'checkCircle',open:()=>action('steps')},{name:'Remaining',value:Math.max(0,goals.steps-steps),icon:'dashed',open:()=>info('Remaining steps',goals.steps?'Your goal minus recorded steps for this date.':'Set a step goal in Profile.')} ] as const).map(stat=><button className="panel step-stat" key={stat.name} onClick={stat.open}><span><Icon name={stat.icon}/>{stat.name}</span><strong>{fmt(stat.value)}</strong></button>)}
+    </div>
+    <section className="panel chart-panel steps-chart"><div className="chart-title"><h2>Hourly Activity</h2><span>{fmt(steps)} steps</span></div><Chart type="bars" sample={sample} goal={goals.steps}/></section>
+    <section className="panel list insights"><SectionTitle title="Step Insights"/>
+      <Row icon="calories" label="Most Active" end={sample?'3 PM – 4 PM (2,340 steps)':'—'} arrow onClick={()=>info('Most Active',sample?'Demo hourly readings peak between 3 PM and 4 PM.':'Hourly readings are unavailable for manual entries.')}/>
+      <Row icon="progress" label="Daily Average (7 days)" end={sample?'14,280 steps':'View Progress'} arrow onClick={()=>go('progress')}/>
+      <Row icon="calendar" label="This Week Total" end={sample?'99,960 steps':'View Progress'} arrow onClick={()=>go('progress')}/>
+    </section>
+  </div>
+}
+export function Calories({day,setDay,totals,goals,demo,go,info}:Dashboard & {go:(route:string)=>void;info:(title:string,text:string)=>void}) {
+  const value=totals.calories, goal=goals.calories, sample=demo && day===demoDay
+  return <div className="calories screen wide">
+    <div className="detail-title"><button className="back" aria-label="Back to Home" onClick={()=>go('')}><Icon name="left" size={25}/></button><div><h1>Calories</h1><p>{formatDate(day)}</p></div>
+      <div className="date-arrows"><button aria-label="Previous day" onClick={()=>setDay(shiftDay(day,-1))}><Icon name="left" size={16}/></button><button aria-label="Next day" onClick={()=>setDay(shiftDay(day,1))}><Icon name="right" size={16}/></button></div>
+    </div>
+    <section className="panel calorie-hero">
+      <Ring value={percent(value,goal)} size={174} stroke={12} variant="calorie-ring"><Icon name="calories" size={30}/><strong>{fmt(value)}</strong>{goal>0 && <><span>of {fmt(goal)} kcal</span><small>{Math.floor(value/goal*100)}%</small></>}</Ring>
+      <div className="grid three calorie-stats">
+        {([{name:'Daily Goal',value:goal,icon:'goal'},{name:'Consumed',value,icon:'food'},{name:'Remaining',value:Math.max(0,goal-value),icon:'calories'}] as const).map(stat=><div key={stat.name}><Icon name={stat.icon}/><strong>{(!goal && stat.name!=='Consumed')?'—':fmt(stat.value)+' kcal'}</strong><span>{stat.name}</span></div>)}
+      </div>
+    </section>
+    <section className="panel chart-panel calorie-chart">
+      <div className="chart-title"><h2>Calorie Burn {sample && <span>(Total: 2,340 kcal)</span>}</h2><button aria-label="About calorie burn" onClick={()=>info('Calorie Burn','This sample burn chart is separate from logged food intake. Atlas.OS has no wearable connection in this build.')}><Icon name="info" size={17}/></button></div>
+      <Chart type="area" sample={sample} goal={goal}/>
+    </section>
+    <section className="panel list breakdown"><SectionTitle title="Calories Breakdown"/>
+      <Row icon="calories" label={<>Basal Metabolic Rate (BMR) <Icon name="info" size={13}/></>} end={sample?'1,720 kcal':'—'} onClick={()=>info('Basal Metabolic Rate','This is an illustration of resting energy use from the demo. No personal estimate has been calculated.')}/>
+      <Row icon="workouts" label="Activity & Exercise" end={sample?'480 kcal':'—'}/>
+      <Row icon="walk" label="Daily Movement (NEAT)" end={sample?'140 kcal':'—'}/>
+    </section>
+  </div>
+}
+
+export function Profile({person,demo,goals,totals,log,workoutCount,action,onPhoto}:{
+  person:Person;demo:boolean;goals:Goals;totals:Totals;log:DayLog;workoutCount:number;action:(key:string)=>void;onPhoto:(file:File)=>void
+}) {
+  const values={...totals,steps:log.steps??0}
+  const daily=[{key:'steps',title:'Steps',icon:'shoe'},{key:'calories',title:'Calories',icon:'calories'},...macros.map(item=>({...item,icon:item.key}))] as const
+  const settings=[['bell','Notifications','notifications'],['sliders','Goal & Plan Settings','goals'],['apple','Nutrition Preferences','preferences'],['sleep','Sleep Tracking','sleep'],['watch','Health Integrations','integrations'],['shield','Privacy & Account','privacy']] as const
+  return <div className="profile screen">
+    <div className="screen-heading"><h1>Profile</h1></div>
+    <div className="identity">
+      <div className="avatar">{person.photo ? <img src={person.photo.startsWith('data:')?person.photo:asset(person.photo)} alt=""/> : <Icon name="profile" size={42}/>}
+        <label className="camera" aria-label="Change profile photo"><Icon name="camera" size={15}/><input type="file" aria-label="Choose profile photo" accept="image/png,image/jpeg,image/webp" onChange={event=>{const file=event.currentTarget.files?.[0]; if(file)onPhoto(file);event.currentTarget.value=''}}/></label>
+      </div>
+      <div className="identity-name"><strong>{person.name||'Your profile'}</strong>{person.handle && <span>{person.handle}</span>}{person.bio && <span>{person.bio}</span>}</div>
+      <button className="edit-profile" onClick={()=>action('profile')}><Icon name="edit" size={14}/>Edit Profile</button>
+    </div>
+    <section className="panel profile-stats">
+      {([{icon:'workouts',value:demo?fmt(128+workoutCount):fmt(workoutCount),label:'Workouts'},{icon:'calories',value:demo?'213K':fmt(totals.calories),label:'Calories'},{icon:'shoe',value:demo?'1.1M':fmt(log.steps??0),label:'Steps'},{icon:'trend',value:demo?'24 wk':'—',label:'Streak'}] as const).map(stat=><div key={stat.label}><Icon name={stat.icon} size={18}/><strong>{stat.value}</strong><span>{stat.label}</span></div>)}
+    </section>
+    <section className="panel list goals"><SectionTitle title="Daily Goals" action="Edit Goals" onClick={()=>action('goals')}/>
+      {daily.map(({key,title,icon})=>{
+        const value=percent(values[key],goals[key])
+        const suffix=key==='steps'||key==='calories'?'':' g'
+        return <div className="goal-line" key={key}><Icon name={icon}/><span>{title}</span><div><span><b>{fmt(values[key])}{suffix}</b>{goals[key]>0?' / '+fmt(goals[key])+suffix:''}</span><meter aria-label={title+' goal'} min="0" max="100" value={Math.min(value,100)}/></div><small>{goals[key]>0?value+'%':'—'}</small></div>
+      })}
+    </section>
+    <section className="panel list settings"><SectionTitle title="Settings"/>{settings.map(([icon,label,key])=><Row key={key} icon={icon} label={label} arrow onClick={()=>action(key)}/>)}</section>
+  </div>
+}

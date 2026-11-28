@@ -1,0 +1,118 @@
+export const demoDay = '2025-11-25'
+export const storageKey = 'atlas.os.react.v1'
+export const nutrients = ['calories', 'protein', 'carbs', 'fat'] as const
+export type Nutrient = typeof nutrients[number]
+export type Totals = Record<Nutrient, number>
+export type Goals = Totals & {steps: number; sleep: number; water: number}
+export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string}
+export type SetRecord = {id: string; exercise: string; reps: number; weight: number}
+export type Workout = {id: string; day: string; name: string; sets: SetRecord[]}
+export type DayLog = {steps?: number; sleep?: number; water?: number}
+export type Chat = {id: string; prompt: string; response: string; time: string}
+export type Journal = {meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]}
+export type Profile = {name: string; handle: string; bio: string; photo?: string}
+export type State = {
+  demo: boolean; sample: Journal; personal: Journal; profile: Profile;
+  goals: Goals; sampleGoals?: Goals; sampleProfile?: Profile; reminders: boolean; preference: string
+}
+
+export const demoGoals: Goals = {steps:20000, calories:2800, protein:180, carbs:320, fat:70, sleep:9, water:1.5}
+export const demoProfile: Profile = {name:'Andy', handle:'@demo.fit', bio:'Demo profile', photo:'avatar.webp'}
+export const sampleMeals: Meal[] = [
+  {id:'sample-breakfast', day:demoDay, name:'Breakfast', calories:620, protein:42, carbs:78, fat:17, photo:'breakfast.webp'},
+  {id:'sample-lunch', day:demoDay, name:'Lunch', calories:860, protein:57, carbs:118, fat:22, photo:'lunch.webp'},
+  {id:'sample-dinner', day:demoDay, name:'Dinner', calories:860, protein:66, carbs:94, fat:21, photo:'dinner.webp'},
+]
+export const sampleChats: Chat[] = [
+  {id:'chat-1', prompt:'Workout plan (Torso focus)', time:'Today, 9:14 PM', response:'Demo conversation. The sample dashboard shows Torso as the planned session.'},
+  {id:'chat-2', prompt:'Nutrition for 2,800 kcal', time:'Today, 6:27 PM', response:'Demo conversation. The Nutrition screen shows three sample meals.'},
+  {id:'chat-3', prompt:'Improve sleep and recovery', time:'Yesterday, 11:02 PM', response:'Demo conversation. You can record sleep on Home and view the entries in Progress.'},
+]
+
+export function emptyJournal(): Journal {
+  return {meals:[], workouts:[], days:{}, chats:[]}
+}
+export function initialState(): State {
+  return {
+    demo:true,
+    sample:{...emptyJournal(), meals:sampleMeals, days:{[demoDay]:{steps:12480}}, chats:sampleChats},
+    personal:emptyJournal(),
+    profile:{name:'', handle:'', bio:''},
+    goals:{steps:0, calories:0, protein:0, carbs:0, fat:0, sleep:0, water:0},
+    reminders:false,
+    preference:'',
+  }
+}
+export function loadState(storage: Pick<Storage, 'getItem'>): State {
+  try {
+    const raw = storage.getItem(storageKey)
+    if (raw) {
+      const parsed = JSON.parse(raw) as State
+      if (typeof parsed.demo === 'boolean' && [parsed.sample,parsed.personal].every(journal =>
+        journal && Array.isArray(journal.meals) && Array.isArray(journal.workouts) &&
+        Array.isArray(journal.chats) && journal.days && typeof journal.days === 'object')) {
+        return {...initialState(), ...parsed}
+      }
+    }
+  } catch {
+    // An unreadable local record cannot provide a usable journal.
+  }
+  return initialState()
+}
+export function dateKey(date = new Date()) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()].map((value,index) => String(value).padStart(index ? 2 : 4,'0')).join('-')
+}
+export function dayDate(day: string) { return new Date(day + 'T12:00:00') }
+export function shiftDay(day: string, offset: number) {
+  const date = dayDate(day)
+  date.setDate(date.getDate() + offset)
+  return dateKey(date)
+}
+export function daysOfWeek(day: string) {
+  const weekday = dayDate(day).getDay()
+  return Array.from({length:7}, (_,index) => shiftDay(day,index-weekday))
+}
+export const formatDate = (day: string) => dayDate(day).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
+export const formatNumber = (value: number) => value.toLocaleString('en-US',{maximumFractionDigits:2})
+export const percent = (value: number, goal: number) => goal > 0 ? Math.round(value / goal * 100) : 0
+export const uid = () => typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2)
+export function mealTotals(meals: Meal[]): Totals {
+  return meals.reduce((sum, meal) => {
+    for (const key of nutrients) sum[key] += meal[key] ?? 0
+    return sum
+  }, {calories:0, protein:0, carbs:0, fat:0})
+}
+export function saveEntry<T extends {id:string}>(list: T[], entry: T) {
+  return list.some(item => item.id === entry.id) ? list.map(item => item.id === entry.id ? entry : item) : [...list,entry]
+}
+export const removeEntry = <T extends {id:string}>(list:T[], id:string) => list.filter(item => item.id !== id)
+
+export function summarize(journal: Journal, day: string, prompt: string) {
+  const meals = journal.meals.filter(meal => meal.day === day)
+  const workouts = journal.workouts.filter(workout => workout.day === day)
+  const log = journal.days[day] ?? {}
+  const query = prompt.toLowerCase()
+  if (/protein|food|nutrition|meal|calori/.test(query)) {
+    const count = meals.length
+    const totals = mealTotals(meals)
+    if (/calori/.test(query) && count) {
+      return meals.some(meal => meal.calories !== undefined)
+        ? `Your meal entries for ${formatDate(day)} contain ${formatNumber(totals.calories)} recorded kcal.`
+        : 'Your meal entries for this date have no recorded calorie values.'
+    }
+    return count ? `On ${formatDate(day)} you logged ${count} meal${count === 1 ? '' : 's'}: ${meals.map(meal => meal.name).join(', ')}.` +
+      (meals.some(meal => meal.protein !== undefined) ? ` The protein recorded on those entries totals ${formatNumber(totals.protein)} g.` : '') :
+      `There are no meals recorded for ${formatDate(day)}. You can add one from Nutrition.`
+  }
+  if (/hydration|water/.test(query)) {
+    return log.water === undefined ? 'There is no hydration entry for this date. You can record one from Home.' : `You recorded ${formatNumber(log.water)} gallons for ${formatDate(day)}.`
+  }
+  if (/sleep|recovery/.test(query)) {
+    return log.sleep === undefined ? 'There is no sleep entry for this date. You can record one from Home.' : `You recorded ${formatNumber(log.sleep)} hours of sleep for ${formatDate(day)}.`
+  }
+  if (/workout|training|split/.test(query)) {
+    return workouts.length ? `You saved ${workouts.map(workout => workout.name).join(', ')} on ${formatDate(day)}. Open Workouts to review your sets.` : 'There is no saved workout for this date. Open Workouts to start a session or browse your history.'
+  }
+  return `${formatDate(day)} has ${meals.length} meal entries and ${workouts.length} saved workouts.` +
+    (log.steps === undefined ? ' No steps were recorded.' : ` You recorded ${formatNumber(log.steps)} steps.`)
+}
