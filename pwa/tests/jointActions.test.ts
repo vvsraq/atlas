@@ -75,3 +75,25 @@ test('generic presses and rows use elbow tags, with specific shoulder actions fo
   assert.deepEqual(exercises.get('hipExtension'), ['Squat', 'RDL'])
   assert.deepEqual(exercises.get('kneeExtension'), ['Squat'])
 })
+
+test('common workout names and their aliases count toward the expected movements', () => {
+  const day = '2026-01-07'
+  const expected = {
+    Squats: ['hipExtension', 'kneeExtension'],
+    'Barbell Romanian deadlift': ['hipExtension'],
+    Pushup: ['elbowExtension', 'shoulderHorizontalAdduction'],
+    'Pull-up': ['elbowFlexion', 'shoulderAdduction'],
+    Pullups: ['elbowFlexion', 'shoulderAdduction'],
+    Deadlift: ['hipExtension', 'kneeExtension'],
+    Deadlifts: ['hipExtension', 'kneeExtension'],
+    Lunge: ['hipExtension', 'kneeExtension'],
+    Lunges: ['hipExtension', 'kneeExtension'],
+  }
+
+  for (const [exercise, actions] of Object.entries(expected)) {
+    const { movements, untagged } = getJointActionCoverage([workout(day, exercise)], day)
+
+    assert.equal(untagged, 0, exercise)
+    assert.deepEqual(movements.map(([action, sets]) => [action, sets.length]), actions.map(action => [action, 1]), exercise)
+  }
+})
