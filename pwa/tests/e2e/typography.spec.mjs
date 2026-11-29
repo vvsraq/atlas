@@ -230,7 +230,7 @@ const typography = locator => locator.evaluateAll(nodes => nodes.map(node => {
   return { fontFamily, weight: Number(fontWeight), color }
 }))
 
-async function checkCalendar(page, selectedStatus) {
+async function checkCalendar(page, { selectedStatus, expectedHeight = 72, minBlockPadding = 5.75 }) {
   const pills = page.locator('.calendar button')
   await expect(pills).toHaveCount(7)
   await expect(page.locator('.calendar button[aria-pressed="true"]')).toHaveCount(1)
@@ -249,13 +249,15 @@ async function checkCalendar(page, selectedStatus) {
       name: node.getAttribute('aria-label'),
       height,
       overflow: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
-      padding: Math.min(...textBoxes.flatMap(box => [box.left - left, right - box.right, box.top - top, bottom - box.bottom])),
+      inlinePadding: Math.min(...textBoxes.flatMap(box => [box.left - left, right - box.right])),
+      blockPadding: Math.min(...textBoxes.flatMap(box => [box.top - top, bottom - box.bottom])),
     }
   }))
-  for (const { name, height, overflow, padding } of layout) {
-    expect(height, name).toBeGreaterThanOrEqual(60)
+  for (const { name, height, overflow, inlinePadding, blockPadding } of layout) {
+    expect(height, name).toBeCloseTo(expectedHeight, 0)
     expect(overflow, name).toBe(false)
-    expect(padding, name).toBeGreaterThanOrEqual(5.75)
+    expect(inlinePadding, name).toBeGreaterThanOrEqual(5.75)
+    expect(blockPadding, name).toBeGreaterThanOrEqual(minBlockPadding)
   }
 }
 
@@ -264,7 +266,8 @@ for (const width of [390, 320]) {
     for (const theme of ['Dark', 'Light']) {
       test(`calendar and label polish at ${width}px (${font} font, ${theme} theme)`, async ({ page }) => {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 640 })
-        await page.emulateMedia({ colorScheme: theme.toLowerCase() })
+        // Measure the resting layout after a tap, outside the press animation.
+        await page.emulateMedia({ colorScheme: theme.toLowerCase(), reducedMotion: 'reduce' })
         await page.clock.setFixedTime(new Date(2025, 10, 25, 12))
         await visit(page, 'settings')
         await page.getByLabel('Theme').selectOption(theme)
@@ -297,14 +300,14 @@ for (const width of [390, 320]) {
 
         await visit(page)
         await expect(page.locator('.calendar small').filter({ hasText: /^Open$/ })).toHaveCount(6)
-        await checkCalendar(page, 'Today')
+        await checkCalendar(page, { selectedStatus: 'Today' })
         await page.locator('.calendar button').filter({ hasText: 'Open' }).first().click()
-        await checkCalendar(page, 'Open')
+        await checkCalendar(page, { selectedStatus: 'Open' })
 
         await visit(page, 'nutrition')
         await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible()
         await expect(page.locator('.calendar small')).toHaveCount(0)
-        await checkCalendar(page)
+        await checkCalendar(page, { expectedHeight: 44, minBlockPadding: 1 })
 
         await visit(page, 'settings')
         await button(page, 'Monday').click()
@@ -313,7 +316,7 @@ for (const width of [390, 320]) {
         await visit(page)
         await expect(page.locator('.calendar small').filter({ hasText: /^Rest$/ })).toHaveCount(5)
         await page.locator('.calendar button').filter({ hasText: 'Train' }).click()
-        await checkCalendar(page, 'Train')
+        await checkCalendar(page, { selectedStatus: 'Train' })
       })
     }
   }

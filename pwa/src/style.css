@@ -145,6 +145,7 @@ main { min-width: 0; }
 .home .overview .section-title { margin-bottom:3px; }
 .nutrition { padding-top: 13px; gap: 9px; }
 .nutrition .calendar { margin-top:0; margin-bottom:3px; }
+.nutrition .calendar button { min-height: 44px; padding-block: 2px; gap: 2px; }
 .intake { text-align: left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px 7px 13px; min-height:77px; }
 .intake > span { display:flex; flex-direction:column; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .intake small { color:var(--ink); font-size: 15px; }
