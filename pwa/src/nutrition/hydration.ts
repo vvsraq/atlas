@@ -1,5 +1,5 @@
 import type { DayLog } from '../data.ts'
-import type { BodyProfile } from './targets.ts'
+import { validBody, type BodyProfile } from './targets.ts'
 
 export const mlPerFlOz = 29.5735295625
 export const mlPerGallon = 128 * mlPerFlOz
@@ -18,7 +18,7 @@ export function hydrationSummary(log: DayLog, legacyGoal: number, body?: BodyPro
   const unit = settings?.unit ?? (body?.units === 'metric' ? 'ml' : 'oz')
   const legacyMl = legacyGoal > 0 ? legacyGoal * mlPerGallon : undefined
   // This rough adult estimate is optional. Younger users can enter a target if they have one.
-  const estimateMl = body && body.age >= 18 ? Math.round(body.weightKg * 30 / 50) * 50 : undefined
+  const estimateMl = validBody(body) && body.age >= 18 ? Math.round(body.weightKg * 30 / 50) * 50 : undefined
   const targetMl = settings?.targetMl ?? legacyMl ?? estimateMl
   return {
     unit, totalMl: hydrationTotal(log), targetMl,

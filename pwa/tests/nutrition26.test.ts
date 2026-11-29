@@ -26,6 +26,8 @@ test('reads legacy gallons without rewriting them and adds new water in a canoni
 })
 
 test('hydration estimates are adult-only and yield to legacy goals, edits, or no target', () => {
+  assert.equal(hydrationSummary({}, 0).targetMl, undefined)
+  assert.equal(hydrationSummary({}, 0, { ...demoBody, weightKg: NaN }).targetMl, undefined)
   assert.equal(hydrationSummary({}, 0, { ...demoBody, age: 17 }).targetMl, undefined)
   assert.equal(hydrationSummary({}, 0, demoBody).targetMl, 2400)
   assert.equal(hydrationSummary({}, 0, demoBody).estimated, true)

@@ -488,10 +488,13 @@ export function App() {
             : { recipes: removeEntry(latest.recipes ?? [], id) }, 'Deleted from saved foods')} />
       ) }
       case 'copy-diary': return { title: 'Copy meals', content: (
-        <CopyDiary destination={selectedDay} meals={journal.meals} copy={async entries => {
-          const copied = entries.map(entry => ({ ...entry, id: uid(), day: selectedDay, slot: slotOf(entry) }))
+        <CopyDiary initialDestination={selectedDay} meals={journal.meals} copy={async (entries, destination) => {
+          const copied = entries.map(entry => ({ ...entry, id: uid(), day: destination, slot: slotOf(entry) }))
           const saved = await saveJournal(latest => ({ meals: [...latest.meals, ...copied] }), 'Meals copied')
-          if (saved) close()
+          if (saved) {
+            if (destination !== day) setPickedDay(destination)
+            close()
+          }
           return saved
         }} />
       ) }
@@ -607,7 +610,22 @@ export function App() {
         : <TargetsForm body={state.body} overrides={state.targetOverrides} onSave={async (body,overrides)=>{
           if(await persist(latest=>{const next={...latest};if(body)next.body=body;else delete next.body;if(overrides)next.targetOverrides=overrides;else delete next.targetOverrides;return next},'Targets saved'))close()
         }}/>}
-      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={rawGoals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
+      case 'goals': return { title: 'Edit Goals', content: (
+        <GoalForm goals={rawGoals} demo={state.demo} hydration={hydration} onSave={async (goals, waterTargetMl) => {
+          const goalKey = state.demo ? 'sampleGoals' : 'goals'
+          const journalKey = state.demo ? 'sample' : 'personal'
+          if (await persist(latest => {
+            const next = { ...latest, [goalKey]: goals }
+            if (waterTargetMl !== undefined) {
+              const journal = latest[journalKey]
+              next[journalKey] = {
+                ...journal, hydration: { unit: journal.hydration?.unit ?? hydration.unit, targetMl: waterTargetMl },
+              }
+            }
+            return next
+          }, 'Goals saved')) close()
+        }} />
+      ) }
       case 'profile': return {title:'Edit Profile',content:<ProfileForm profile={person} onSave={async next=>{if(await saveProfile(next))close()}}/>}
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}

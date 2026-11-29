@@ -15,6 +15,8 @@ export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; g
 type HomeProps = Dashboard & {hydration:HydrationSummary; empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
 const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
 export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
+  const { targetMl, totalMl, estimated, hasEntries, unit } = hydration
+  const waterGoalMet = Boolean(targetMl && totalMl >= targetMl)
   const sessionName=session?.name.trim()||'Workout'
   const sessionDetail=session?.logged?session.logged+' set'+(session.logged===1?'':'s')+' logged':'No sets logged yet'
   const first = empty && !session
@@ -87,7 +89,10 @@ export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,d
       <Row icon="steps" label={goals.steps?`Steps (${fmt(goals.steps)})`:'Steps'} end={complete(goals.steps>0 && (log.steps??0)>=goals.steps)} onClick={()=>action('steps')}/>
       <Row icon="nutrition" label={goals.calories?`Nutrition (${fmt(goals.calories)} kcal)`:'Nutrition'} end={complete(goals.calories>0 && totals.calories>=goals.calories)} onClick={()=>go('nutrition')}/>
       <Row icon="sleep" label={goals.sleep?`Sleep (${goals.sleep} hr)`:'Sleep'} end={complete(log.sleep!==undefined && (!goals.sleep || log.sleep>=goals.sleep))} onClick={()=>action('sleep')}/>
-      <Row icon="water" label="Hydration" end={hydration.hasEntries ? waterLabel(hydration.totalMl, hydration.unit) : '—'} onClick={()=>action('water')}/>
+      <Row icon="water" label={targetMl ? `Hydration (${estimated ? 'est. ' : ''}${waterLabel(targetMl, unit)})` : 'Hydration'}
+        description={hasEntries ? `${waterLabel(totalMl, unit)} logged` : undefined}
+        end={targetMl ? <>{complete(waterGoalMet)}<span className="visually-hidden">{waterGoalMet ? 'Target reached' : 'Target not reached'}</span></> : undefined}
+        onClick={()=>action('water')}/>
     </section>
   </div>
 }
