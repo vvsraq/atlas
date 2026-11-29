@@ -467,7 +467,31 @@ main { min-width: 0; }
 }
 
 .nutrition-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nutrition-heading-actions { display: flex; align-items: center; gap: 4px; }
 .nutrition-learn-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+.barcode-scanner, .barcode-camera { display: grid; gap: 10px; }
+.barcode-scanner .form-note a { color: var(--ink); text-decoration: underline; }
+.barcode-scanner h3 { margin: 0; overflow-wrap: anywhere; }
+.barcode-preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #000;
+}
+.barcode-preview video { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+.barcode-guide {
+  position: absolute;
+  inset: 25% 12%;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  pointer-events: none;
+}
+.barcode-facts { display: grid; margin: 0; }
+.barcode-facts > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.barcode-facts dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .nutrition-disclaimer { padding: 12px 14px; color: var(--ink); font-size: 15px; line-height: 1.5; }
 .nutrition-category { padding: 12px 14px 5px; font-size: 17px; }
 .nutrition-learn .row-label { padding: 8px 0; font-size: 17px; }
