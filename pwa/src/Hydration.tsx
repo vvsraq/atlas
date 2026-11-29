@@ -8,7 +8,7 @@ export function HydrationPanel({ hydration, open, settings }: {
   hydration: HydrationSummary; open: () => void; settings: () => void
 }) {
   const { totalMl, targetMl, unit, estimated } = hydration
-  return <section className="panel energy" aria-label="Hydration">
+  return <section className="panel hydration" aria-label="Hydration">
     <SectionTitle title="Hydration" />
     <dl className="energy-grid">
       <div><dt>Water logged</dt><dd>{waterLabel(totalMl, unit)}</dd></div>
