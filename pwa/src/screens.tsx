@@ -1,21 +1,75 @@
+import { countRecordsInRange } from './workoutRecords'
+import { type nextPlannedWorkout } from './interfaceSettings'
 import { nutritionLearnHref } from './nutrition/topics'
-import { useState } from 'react'
-import { demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals } from './data'
+import { useMemo, useState } from 'react'
+import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
-type HomeProps = Dashboard & {name:string; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
+type HomeProps = Dashboard & {empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
 const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
 const ratio = (value:number, goal:number, unit='') => fmt(value)+(goal?' / '+fmt(goal):'')+(unit?' '+unit:'')
-export function Home({day,setDay,totals,goals,log,demo,name,workoutDone,session,go,action}:HomeProps) {
+export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
   const sessionName=session?.name.trim()||'Workout'
   const sessionDetail=session?.logged?session.logged+' set'+(session.logged===1?'':'s')+' logged':'No sets logged yet'
+  const first = empty && !session
+  const latest = history.reduce<Workout | undefined>((latest, workout) => (
+    workout.day <= day && (!latest || workout.day >= latest.day) ? workout : latest
+  ), undefined)
+  const week = daysOfWeek(day)
+  const weekStart = week[0]
+  const weekEnd = week[6]
+  const weekly = useMemo(() => {
+    if (!detailed) return undefined
+    const recent = history.filter(workout => workout.day >= weekStart && workout.day <= weekEnd)
+    return {
+      sets: recent.reduce((count, workout) => count + workout.sets.length, 0),
+      sessions: recent.length,
+      records: countRecordsInRange(history, weekStart, weekEnd),
+    }
+  }, [detailed, history, weekStart, weekEnd])
   return <div className="home screen">
-    <div className="screen-heading"><p>{formatDate(day)}</p><h1>Good morning{name?', '+name:''}.</h1></div>
-    <Calendar day={day} change={setDay}/>
-    <section className="panel training">
-      <button className="training-link" type="button" onClick={()=>go('workouts')}><span>{session?'In progress':demo && day===demoDay?'Today’s Training':'Training'}</span><Icon name="right" size={19}/><strong>{session?sessionName:demo && day===demoDay?'Torso':'Workout'}</strong><small>{session?sessionDetail:demo && day===demoDay?'Back • Shoulders • Chest':'Log a training session'}</small></button>
-      <button className={session?'start resume':'start'} type="button" onClick={()=>action('workout')}><Icon name="play" size={15}/>{session?'Resume Workout':'Start Workout'}</button>
+    <div className="screen-heading"><p>{formatDate(day)}</p><h1>Home</h1></div>
+    <section className="panel training home-next">
+      <p className="eyebrow">{session ? 'Workout open' : first ? 'Start here' : 'Up next'}</p>
+      <h2 className={first ? undefined : "next-session-name"}>{session ? sessionName : first ? 'Log your first workout' : plan?.name ?? (demo && day === demoDay ? 'Torso' : 'Workout')}</h2>
+      <p className="form-note">{session ? sessionDetail : first ? 'Add moves as you go, or pick a plan.'
+        : plan?.exercises.length ? `${plan.exercises.length} moves` : 'Add exercises and log your sets.'}</p>
+      <button className="primary" type="button" onClick={() => action('workout')}>
+        {session ? 'Resume workout' : 'Start workout'}
+      </button>
+      {first && <a className="secondary" href="#/training/splits">Pick a plan</a>}
+    </section>
+    <Calendar day={day} change={setDay} showPlan plannedDays={plannedDays}/>
+    {empty ? (
+      <section className="panel home-journal">
+        <h2>Your journal</h2>
+        <strong>Nothing logged yet.</strong>
+        <p className="form-note">Finish a workout to see recent sets here.</p>
+        <div className="journal-example">
+          <p className="eyebrow">Example</p>
+          <div><span>Lat pulldown</span><span>90 lb × 10</span></div>
+        </div>
+      </section>
+    ) : (latest || weekly?.sessions) ? (
+      <section className="panel home-journal">
+        <h2>{weekly ? 'Sets this week' : 'Last time'}</h2>
+        {weekly && <p className="form-note">{formatDate(weekStart)} – {formatDate(weekEnd)}</p>}
+        {weekly ? (
+          <div className="weekly-summary">
+            <span><strong>{weekly.sets}</strong> sets</span>
+            <span><strong>{weekly.sessions}</strong> sessions</span>
+            <span><strong>{weekly.records}</strong> PRs</span>
+          </div>
+        ) : latest?.sets.slice(0, 3).map(set => (
+          <div className="journal-set" key={set.id}><span>{set.exercise}</span><span>{fmt(set.weight)} lb × {set.reps}</span></div>
+        ))}
+      </section>
+    ) : null}
+    <section className="panel list" aria-label="Journal tools">
+      <Row icon="nutrition" label="Nutrition" description="Journal and Learn" arrow href="#/nutrition"/>
+      <Row icon="activity" label="Progress" description="Joint Action Coverage" arrow href="#/progress"/>
+      <Row icon="workouts" label="Training" arrow href="#/training"/>
     </section>
     <div className="grid two">
       <Metric name="Steps" icon="steps" value={log.steps??0} target={goals.steps} onClick={()=>go('steps')} large/>
@@ -76,7 +130,7 @@ function Chart({type,sample,goal}:{type:'bars'|'area';sample:boolean;goal:number
   const line=points.map(([x,y])=>`${x},${y}`).join(' ')
   const [dotX,dotY]=points[selected]
   return <svg className={'chart '+type} viewBox={`0 0 ${width} ${bottom+18}`} role="img" aria-label={area?'Demo cumulative calorie burn': 'Demo hourly steps'}>
-    <defs><linearGradient id={type+'-fill'} x2="0" y2="1"><stop stopColor="#858ce5" stopOpacity=".83"/><stop offset="1" stopColor="#373b63" stopOpacity=".17"/></linearGradient><linearGradient id="step-fill" x2="0" y2="1"><stop stopColor="#b8bdf8"/><stop offset="1" stopColor="#9298ec"/></linearGradient></defs>
+    <defs><linearGradient id={type+'-fill'} x2="0" y2="1"><stop stopColor="var(--ink)" stopOpacity=".83"/><stop offset="1" stopColor="var(--muted)" stopOpacity=".17"/></linearGradient><linearGradient id="step-fill" x2="0" y2="1"><stop stopColor="var(--ink)"/><stop offset="1" stopColor="var(--muted)"/></linearGradient></defs>
     {Array.from({length:ticks+1},(_,index)=>{
       const y=top+(bottom-top)*index/ticks
       return <g key={index}><text x={left-5} y={y+3.2} textAnchor="end">{fmt(max-(max/ticks)*index)}</text><line x1={left} x2={right} y1={y} y2={y} className={index===0 && area && goal===2800?'guide':''}/></g>
@@ -84,9 +138,9 @@ function Chart({type,sample,goal}:{type:'bars'|'area';sample:boolean;goal:number
     {hours.map((hour,index)=><text key={hour} x={left+(right-left)*(index*3+.55)/24} y={bottom+14} textAnchor="middle">{hour}</text>)}
     {area ? <>
       <polygon points={`${left},${bottom} ${line} ${right},${bottom}`} fill="url(#area-fill)"/>
-      <polyline points={line} fill="none" stroke="#b0b8ff" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
-      <circle cx={dotX} cy={dotY} r="3.2" fill="#c9cdfb"/>
-      <g transform={`translate(${Math.max(left,Math.min(dotX-29,right-55))},${dotY-19})`}><rect width="57" height="16" rx="3" fill="#0c0d10" stroke="#85889c" strokeWidth=".75"/><text x="28.5" y="11" textAnchor="middle">{fmt(caloriePoints[selected])} kcal</text></g>
+      <polyline points={line} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
+      <circle cx={dotX} cy={dotY} r="3.2" fill="var(--ink)"/>
+      <g transform={`translate(${Math.max(left,Math.min(dotX-29,right-55))},${dotY-19})`}><rect width="57" height="16" rx="3" fill="var(--surface)" stroke="var(--border)" strokeWidth=".75"/><text x="28.5" y="11" textAnchor="middle">{fmt(caloriePoints[selected])} kcal</text></g>
       {points.map(([x],index)=><rect key={index} x={x-5} y={top} width="10" height={bottom-top} fill="transparent" onPointerDown={()=>setSelected(index)}/>)}
     </> : stepBars.map((value,index)=>{
       const amount=(bottom-top)*value/max

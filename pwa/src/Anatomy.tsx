@@ -5,7 +5,7 @@ import { regions, type MuscleEntry, type Region } from './anatomy/muscles.ts'
 import {
   actionById, actionHref, anatomyActions, anatomyDisclaimer, exerciseHref, exercisesForAction,
   exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction,
-  searchActions, searchMuscles,
+  searchActions, searchMuscles, withOrigin,
 } from './anatomy/reference.ts'
 import { splitHref, splitsFocusingOnGroup } from './training/reference'
 import { Icon } from './scene'
@@ -41,15 +41,16 @@ function Detail({ name, back, backLabel = 'Back to Anatomy', children }: {
   )
 }
 
-function MuscleDetail({ muscle, group, trainingBack }: {
+function MuscleDetail({ muscle, group, trainingBack, libraryBack }: {
   muscle: MuscleEntry
   group: Muscle | ''
   trainingBack?: string
+  libraryBack?: string
 }) {
   const exercises = exercisesForMuscle(muscle)
   const relatedSplits = splitsFocusingOnGroup(muscle.group)
   return (
-    <Detail name={muscle.name} back={groupHref(group, trainingBack)}>
+    <Detail name={muscle.name} back={libraryBack ?? groupHref(group, trainingBack)} backLabel={libraryBack ? 'Back to exercise' : undefined}>
       <p className="form-note">{muscle.region} · <a className="reference-link" href={groupHref(muscle.group, trainingBack)}>{muscleLabels[muscle.group]}</a></p>
       <p>Also called {muscle.aliases.join(', ')}</p>
       <h2>Location</h2>
@@ -89,12 +90,13 @@ function MuscleDetail({ muscle, group, trainingBack }: {
   )
 }
 
-function ActionDetail({ action, trainingBack }: {
+function ActionDetail({ action, trainingBack, libraryBack }: {
   action: NonNullable<ReturnType<typeof actionById>>
   trainingBack?: string
+  libraryBack?: string
 }) {
   return (
-    <Detail name={action.name} back={trainingBack ?? '#/anatomy/actions'} backLabel={trainingBack ? 'Back to Training' : undefined}>
+    <Detail name={action.name} back={libraryBack ?? trainingBack ?? '#/anatomy/actions'} backLabel={libraryBack ? 'Back to exercise' : trainingBack ? 'Back to Training' : undefined}>
       <p>{action.definition}</p>
       <p><strong>Joint</strong> · {action.joint}</p>
       <p><strong>Plane</strong> · {action.plane}</p>
@@ -117,11 +119,12 @@ function ActionDetail({ action, trainingBack }: {
   )
 }
 
-export function Anatomy({ tab, id, initialGroup, trainingBack }: {
+export function Anatomy({ tab, id, initialGroup, trainingBack, libraryBack }: {
   tab: string
   id: string
   initialGroup: Muscle | ''
   trainingBack?: string
+  libraryBack?: string
 }) {
   const [muscleQuery, setMuscleQuery] = useState('')
   const [actionQuery, setActionQuery] = useState('')
@@ -134,16 +137,16 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail key={muscle.id} muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail key={action.id} action={action} trainingBack={trainingBack} /> : (
+      {muscle ? <MuscleDetail key={muscle.id} muscle={muscle} group={initialGroup} trainingBack={trainingBack} libraryBack={libraryBack} /> : action ? <ActionDetail key={action.id} action={action} trainingBack={trainingBack} libraryBack={libraryBack} /> : (
         <>
           <div className="detail-title">
-            <a className="back" href={trainingBack ?? '#/workouts'} aria-label={trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>
+            <a className="back" href={libraryBack ?? trainingBack ?? '#/workouts'} aria-label={libraryBack ? 'Back to exercise' : trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>
             <h1 tabIndex={-1}>Anatomy</h1>
           </div>
           {(id || (tab && tab !== 'muscles' && tab !== 'actions')) && <p className="form-note" role="status">Anatomy entry unavailable.</p>}
           <nav className="reference-tabs" aria-label="Anatomy sections">
-            <a href="#/anatomy/muscles" aria-current={!showingActions ? 'page' : undefined}>Muscles</a>
-            <a href="#/anatomy/actions" aria-current={showingActions ? 'page' : undefined}>Joint actions</a>
+            <a href={groupHref(initialGroup, libraryBack ?? trainingBack)} aria-current={!showingActions ? 'page' : undefined}>Muscles</a>
+            <a href={withOrigin('#/anatomy/actions', libraryBack ?? trainingBack)} aria-current={showingActions ? 'page' : undefined}>Joint actions</a>
           </nav>
           <div className="library-tools">
             {showingActions ? (
@@ -190,10 +193,10 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
           <ReferenceResults
             rows={showingActions
               ? searchActions(actionQuery, joint).map(item => ({
-                name: item.name, description: item.joint, href: actionHref(item.id),
+                name: item.name, description: item.joint, href: actionHref(item.id, libraryBack ?? trainingBack),
               }))
               : searchMuscles(muscleQuery, group, region).map(item => ({
-                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, initialGroup, trainingBack),
+                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, initialGroup, libraryBack ?? trainingBack),
               }))}
             label={showingActions ? 'Joint action results' : 'Muscle results'}
             entryLabel={showingActions ? 'joint action' : 'muscle'}

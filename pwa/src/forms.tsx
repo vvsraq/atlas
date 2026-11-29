@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { parseRir, personalRecords, prHint } from './workoutRecords'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
 import { suggestExercises } from './exercises/query'
-import { exerciseLibrary } from './jointActions'
 import { Icon } from './scene'
-import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
+import { sameDraft, validDraftSet, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
@@ -42,12 +42,12 @@ export function MealForm({day,meal,onSave}:{day:string;meal?:Meal;onSave:(meal:M
     <label>Meal name<input name="name" defaultValue={meal?.name} placeholder="e.g. Chicken and rice" maxLength={100} required/></label>
     <p className="form-note">You can save a meal by name. Nutrition details are optional.</p>
     <div className="form-grid">{nutrients.map(key=><label key={key}>{nutrientLabels[key]}<input name={key} type="number" inputMode="decimal" min="0" max="25000" step=".01" defaultValue={meal?.[key]}/></label>)}</div>
-    {error&&<p className="error" role="alert">{error}</p>}
+    {error && <p className="error" role="alert"><span aria-hidden="true">⚠ </span>Error: {error}</p>}
     <button className="primary" type="submit">Save Meal</button>
   </form>
 }
 
-const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:0})
+const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:null,done:false})
 const amount=(value:string)=>{
   if(value.trim()==='')return 0
   const parsed=Number(value)
@@ -58,12 +58,10 @@ const weightValue=(value:string):number|null=>{
   const parsed=Number(value)
   return Number.isFinite(parsed)&&parsed>=0?parsed:null
 }
-const sortedExercises = [...exerciseLibrary].sort((a, b) => a.name.localeCompare(b.name))
 const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.day,name:workout.name,sets:workout.sets})
-export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
-  day:string;workout?:DraftWorkout;demo:boolean;onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
+export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,onDraft,onDiscard}:{
+  day:string;workout?:DraftWorkout;demo:boolean;detailed:boolean;history:readonly Workout[];onSave?:(workout:Workout)=>void;onFinish?:(id:string)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
 }) {
-  const libraryId = useId()
   const [focusedSet,setFocusedSet]=useState<string|null>(null)
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
   const [name,setName]=useState(workout?.name??(demo?'Torso':''))
@@ -71,7 +69,6 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   const [epoch,setEpoch]=useState(0)
   const [id]=useState(()=>workout?.id??uid())
   const latest=useRef({name,sets})
-  const pendingFeedback = useRef(new Set<string>())
   const [savedSet, setSavedSet] = useState<string>()
   const [echo,setEcho]=useState<DraftWorkout>(()=>({id,day:workout?.day??day,name,sets}))
   if(onDraft && workout && !sameDraft(asDraft(workout),echo)){
@@ -81,7 +78,6 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
     setSets(next.sets)
     setEpoch(value=>value+1)
     setSavedSet(undefined)
-    pendingFeedback.current.clear()
     latest.current={name:next.name,sets:next.sets}
   }
   const publish=(nextName:string,nextSets:DraftSet[])=>{
@@ -95,12 +91,8 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
   const changeSet=(setId:string,patch:Partial<DraftSet>)=>{
     if (savedSet === setId) setSavedSet(undefined)
     const current=latest.current
-    const saved = publish(current.name,current.sets.map(item=>item.id===setId?{...item,...patch}:item))
-    if (saved?.id === id && saved.sets.some(set => set.id === setId)) {
-      pendingFeedback.current.add(setId)
-    } else {
-      pendingFeedback.current.delete(setId)
-    }
+    return publish(current.name,current.sets.map(item=>item.id===setId
+      ? {...item,...patch, ...(onDraft && patch.done === undefined ? { done: false } : {})} : item))
   }
   const acknowledgeSet = (setId: string) => {
     setSavedSet(setId)
@@ -109,36 +101,40 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
       navigator.vibrate(10)
     }
   }
-  return <form onSubmit={event=>{
+  const workoutDay = workout?.day ?? day
+  const records = useMemo(
+    // Drafts preview PRs against finished history; the draft itself is never in history.
+    () => detailed ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
+    [detailed, id, workoutDay, sets, history, onDraft],
+  )
+  return <form className="workout-logger" noValidate={Boolean(onFinish)} onInvalid={event => {
+    const field = event.target as HTMLInputElement
+    setError(field.validationMessage)
+  }} onChange={() => { if (error) setError('') }} onSubmit={event=>{
     event.preventDefault()
+    if (onFinish) {
+      onFinish(id)
+      return
+    }
     const result = validateFinishedWorkout({ id, day: workout?.day ?? day, ...latest.current })
     if ('error' in result) {
       setError(result.error)
       return
     }
     setError('')
-    onSave(result.workout)
+    onSave?.(result.workout)
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
-    {onDraft&&<p className="form-note">Closing Atlas keeps this workout on this device until you save or discard it.</p>}
-    <datalist id={libraryId}>
-      {sortedExercises.map(({ name }) => <option key={name} value={name} />)}
-    </datalist>
+    {onDraft && <p className="form-note">Tap Done to complete a set in this draft. Finish workout adds it to history.</p>}
     {sets.map((set,index)=>{
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
+      const ready = validDraftSet(set)
       return <fieldset
         key={set.id+'-'+epoch}
-        className="workout-set"
-        onBlur={event => {
-          if (event.currentTarget.contains(event.relatedTarget)) return
-          if (!pendingFeedback.current.delete(set.id)) return
-          if (event.currentTarget.querySelector('input:invalid')) return
-          if (!latest.current.sets.find(item => item.id === set.id)?.exercise.trim()) return
-          acknowledgeSet(set.id)
-        }}
+        className={ready ? "workout-set set-ready" : "workout-set"}
       >
-      <legend>Set {index+1}</legend>
+      <legend className="visually-hidden">Set {index+1}</legend>
       {onDraft && <span className="visually-hidden" role="status">{savedSet === set.id ? 'Set saved' : ''}</span>}
       {savedSet === set.id && (
         <>
@@ -146,25 +142,58 @@ export function WorkoutForm({day,workout,demo,onSave,onDraft,onDiscard}:{
           <span className="set-saved-wash" aria-hidden="true" />
         </>
       )}
-      <div>
-        <label>Exercise<input name={set.id+'-exercise'} list={libraryId} value={set.exercise} aria-autocomplete="list" aria-expanded={open&&ideas.length>0} onFocus={()=>setFocusedSet(set.id)} onBlur={()=>window.setTimeout(()=>setFocusedSet(current=>current===set.id?null:current),150)} onChange={event=>changeSet(set.id,{exercise:event.target.value})} maxLength={100} required/></label>
-        {open && <div className="suggestion-list" role="listbox" aria-label="Exercise suggestions">
-          {ideas.length ? ideas.map(item => <button type="button" role="option" aria-selected={false} key={item.name} onMouseDown={event=>event.preventDefault()} onClick={()=>changeSet(set.id,{exercise:item.name})}><span>{item.name}</span><small>{equipmentLabels[item.equipment]}</small></button>) : <p className="form-note">No library match. You can still log this name.</p>}
+      <div onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusedSet(null)
+      }}>
+        <label>Exercise
+          <input name={set.id + '-exercise'} value={set.exercise} onFocus={() => setFocusedSet(set.id)}
+            onChange={event => {
+              setFocusedSet(set.id)
+              changeSet(set.id, { exercise: event.target.value })
+            }} maxLength={100} required />
+        </label>
+        {open && <div className="suggestion-list" role="group" aria-label="Exercise suggestions">
+          {ideas.length ? ideas.map(item => (
+            <button type="button" key={item.name} onClick={event => {
+              event.currentTarget.closest('fieldset')?.querySelector('input')?.focus()
+              changeSet(set.id, { exercise: item.name })
+              setFocusedSet(null)
+            }}>
+              <span>{item.name}</span><small>{equipmentLabels[item.equipment]}</small>
+            </button>
+          )) : <p className="form-note" role="status">No library match. You can still log this name.</p>}
         </div>}
       </div>
-      <div className="form-grid">
-        <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
+      <div className="logger-columns">
+        <span className="set-index" aria-hidden="true">{index + 1}</span>
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>
+        <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
+        {onDraft && (
+          <button type="button" className="text-button set-done" disabled={!ready || set.done} aria-label={set.done ? `Set ${index + 1} done` : `Mark set ${index + 1} done`}
+            onClick={event => {
+              if (event.currentTarget.closest('fieldset')?.querySelector('input:invalid')) return
+              const saved = changeSet(set.id, { done: true })
+              if (saved?.sets.some(item => item.id === set.id && item.done)) acknowledgeSet(set.id)
+            }}>{set.done ? <Icon name="check" size={16} /> : 'Done'}</button>
+        )}
       </div>
+      {detailed && <div className="logger-details">
+        <label>Reps left (RIR)
+          <input name={set.id + '-rir'} type="number" inputMode="numeric" min="0" step="1"
+            defaultValue={parseRir(String(set.rir ?? ''))}
+            onChange={event => changeSet(set.id, { rir: parseRir(event.target.value) })} />
+        </label>
+        <small className="form-note">Optional. Leave blank if unrecorded.</small>
+        {records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}
+      </div>}
       {sets.length>1 && <button type="button" className="text-button" onClick={() => {
-        pendingFeedback.current.delete(set.id)
         if (savedSet === set.id) setSavedSet(undefined)
         publish(latest.current.name, latest.current.sets.filter(item => item.id !== set.id))
       }}>Remove set {index+1}</button>}
     </fieldset>})}
-    <button type="button" className="secondary" onClick={()=>publish(latest.current.name,[...latest.current.sets,defaultSet()])}><Icon name="plus" size={17}/>Add Set</button>
+    <button type="button" className="secondary" onClick={()=>publish(latest.current.name,[...latest.current.sets,defaultSet()])}><Icon name="plus" size={17}/>Add set</button>
     {error&&<p className="error" role="alert">{error}</p>}
-    <button type="submit" className="primary">Save Workout</button>
+    <button type="submit" className="primary">{onFinish ? 'Finish workout' : 'Save workout changes'}</button>
     {onDiscard&&<button type="button" className="secondary danger" onClick={onDiscard}>Discard Workout</button>}
   </form>
 }

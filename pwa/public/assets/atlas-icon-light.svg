@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="112" fill="#000"/><g transform="translate(41.0 66.2) scale(0.84)"><g stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<!-- barbell -->
+<path d="M18 104 H494" stroke-width="9"/>
+<g fill="#fff" stroke="none">
+<rect x="46" y="40" width="30" height="128" rx="9"/><rect x="82" y="52" width="24" height="104" rx="8"/><rect x="112" y="68" width="16" height="72" rx="6"/>
+<rect x="436" y="40" width="30" height="128" rx="9"/><rect x="406" y="52" width="24" height="104" rx="8"/><rect x="384" y="68" width="16" height="72" rx="6"/>
+</g>
+<!-- arms -->
+<path d="M158 110 V190 Q158 214 190 202 L238 176" stroke-width="30"/>
+<path d="M366 110 V188 Q368 214 336 204 L290 176" stroke-width="30"/>
+<!-- back/torso -->
+<path d="M236 140 Q300 108 340 150 Q352 220 322 282 L268 282 Q250 210 236 140Z" fill="#fff" stroke="#000" stroke-width="7"/>
+<!-- head bowed -->
+<circle cx="236" cy="160" r="40" fill="#fff" stroke="#000" stroke-width="8"/>
+<!-- front leg -->
+<path d="M290 280 L186 282 L204 392 L158 412" stroke-width="32"/>
+<!-- rear leg -->
+<path d="M322 288 L300 392 L352 368" stroke-width="30"/>
+</g><path d="M262 190 L322 184" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M264 208 L318 202" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M266 226 L314 220" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M268 244 L310 238" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M270 262 L306 256" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M214 270 L220 292" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M232 270 L238 292" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M250 270 L256 292" stroke="#000" stroke-width="3" stroke-linecap="round"/><path d="M268 270 L274 292" stroke="#000" stroke-width="3" stroke-linecap="round"/></g></svg>

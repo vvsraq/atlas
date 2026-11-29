@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
@@ -22,6 +23,7 @@ test('search, filters, and a detail open from Workouts', async ({ page }) => {
   await face.click()
   await expect(page.getByRole('heading', { name: 'Face pull', exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'How to' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByText('More details', { exact: true }).click()
   await expect(page.getByRole('list', { name: 'Common mistakes' }).getByRole('listitem')).toHaveCount(2)
   await expect(page.getByRole('article', { name: 'Face pull' })).toContainText('Cable cues follow')
   await expect(page.getByText('Shoulder external rotation')).toBeVisible()
@@ -38,17 +40,21 @@ test('a picked library suggestion counts in coverage after save', async ({ page 
   await button(page, 'Demo data').click()
   await button(dialog(page), 'Open My Journal').click()
   await expect(dialog(page)).toBeHidden()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
 
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Library suggestion workout')
   const exercise = editor.getByLabel('Exercise', { exact: true }).first()
   await exercise.fill('face')
-  await editor.getByRole('listbox', { name: 'Exercise suggestions' }).getByRole('option', { name: /^Face pull\b/ }).click()
+  const option = editor.getByRole('group', { name: 'Exercise suggestions' }).getByRole('button', { name: /^Face pull\b/ })
+  await page.keyboard.press('Tab')
+  await expect(option).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(exercise).toHaveValue('Face pull')
   await editor.getByLabel('Reps', { exact: true }).first().fill('12')
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('20')
-  await button(editor, 'Save Workout').click()
+  await markDone(editor)
+  await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
 
   await nav(page, 'Progress').click()
@@ -70,7 +76,8 @@ test('the library fits a 320px-wide phone', async ({ page }) => {
   expect(detailOverflow).toBeLessThanOrEqual(1)
 })
 
-test('clear an empty filtered list, then follow a muscle group and reload the exercise offline', async ({ page, context }) => {
+test('clear an empty filtered list, then follow a muscle group and reload the exercise offline', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('./#/workouts')
   await page.getByRole('link', { name: 'Exercise Library', exact: true }).click()
@@ -106,4 +113,55 @@ test('clear an empty filtered list, then follow a muscle group and reload the ex
   await expect(title('Face pull')).toBeVisible()
   await page.getByRole('link', { name: 'Back to library' }).click()
   await expect(title('Exercise Library')).toBeFocused()
+})
+
+test('quick filters, keyboard focus and every exercise cross-link preserve the list at 375px', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto('./#/workouts')
+  await nav(page, 'Library').click()
+  const title = name => page.getByRole('heading', { name, exact: true, level: 1 })
+  const search = page.getByRole('searchbox', { name: 'Search exercises' })
+  const results = page.getByRole('region', { name: 'Exercise results' })
+  await expect(title('Exercise Library')).toBeFocused()
+  await expect(results.getByRole('link')).toHaveCount(263)
+  await page.keyboard.press('Tab')
+  await expect(search).toBeFocused()
+  await search.fill('bench press')
+  const chest = button(page.getByRole('group', { name: 'Quick filters' }), 'Chest')
+  await chest.click()
+  await expect(chest).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Muscle', { exact: true })).toHaveValue('chest')
+  await search.fill('no-match-for-this')
+  await expect(results.getByRole('status')).toHaveText('No exercises match.')
+  await search.fill('bench press')
+  await results.getByRole('link', { name: /^Bench press\b/ }).first().click()
+  await expect(title('Bench press')).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+
+  await page.getByRole('article').getByRole('link', { name: 'Chest', exact: true }).click()
+  await expect(title('Anatomy')).toBeFocused()
+  await expect(page.getByLabel('Muscle group')).toHaveValue('chest')
+  await page.getByRole('link', { name: 'Back to exercise' }).click()
+
+  const more = page.getByText('More details', { exact: true })
+  for (const destination of ['Pectoralis major (clavicular head)', 'Elbow extension', 'Arnold split']) {
+    await expect(title('Bench press')).toBeFocused()
+    await more.click()
+    await page.getByRole('link', { name: destination, exact: true }).click()
+    await expect(title(destination)).toBeFocused()
+    await page.getByRole('link', { name: 'Back to exercise' }).click()
+  }
+
+  await page.getByRole('link', { name: 'Back to library' }).click()
+  await expect(title('Exercise Library')).toBeFocused()
+  await expect(search).toHaveValue('bench press')
+  await expect(chest).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('invalid and malformed exercise routes show the searchable list', async ({ page }) => {
+  for (const path of ['removed-exercise', '%ZZ']) {
+    await page.goto('./#/library/' + path)
+    await expect(page.getByRole('status')).toHaveText(['Exercise entry unavailable.', '263 exercises'])
+    await expect(page.getByRole('searchbox', { name: 'Search exercises' })).toBeVisible()
+  }
 })

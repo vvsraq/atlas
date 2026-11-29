@@ -4,10 +4,11 @@ import { muscles, regions } from '../src/anatomy/muscles.ts'
 import {
   actionById, actionHref, anatomyActions, anatomyReturnHref, exerciseHref, exercisesForAction, exercisesForGroup,
   exercisesForMuscle, groupHref, muscleById, muscleHref, musclesForAction, musclesForExercise,
-  searchActions, searchMuscles,
+  libraryReturnHref, searchActions, searchMuscles, withOrigin,
 } from '../src/anatomy/reference.ts'
 import { exerciseCatalog, muscleLabels } from '../src/exercises/catalog.ts'
 import { exerciseByName } from '../src/exercises/query.ts'
+import { splitById, splitHref, splitsUsingExercise } from '../src/training/reference.ts'
 import { jointActionLabels } from '../src/jointActions.ts'
 
 test('muscles have unique route ids, complete anatomy, and valid groups and actions', () => {
@@ -105,5 +106,44 @@ test('every Anatomy detail link resolves to its original record after URL parsin
     for (const exercise of exercisesForAction(action.id)) {
       assert.equal(exerciseByName(detailId(exerciseHref(exercise, actionHref(action.id)))), exercise)
     }
+  }
+})
+
+test('Library routes are unique and every cross-link resolves with a valid return route', () => {
+  const origins = new Set<string>()
+  for (const exercise of exerciseCatalog) {
+    const origin = exerciseHref(exercise)
+    assert.ok(!origins.has(origin), origin)
+    origins.add(origin)
+    assert.ok(exercise.primary.length > 0, origin)
+    const check = (href: string) => {
+      const url = new URL(href, 'https://atlas.invalid/atlas/')
+      const [path, query] = url.hash.split('?')
+      const params = new URLSearchParams(query)
+      assert.equal(libraryReturnHref(params.get('from')), origin)
+      return [path.split('/').at(-1), params] as const
+    }
+    for (const group of [...exercise.primary, ...exercise.secondary]) {
+      const [, params] = check(groupHref(group, origin))
+      assert.ok(searchMuscles('', group, '').length, group)
+      assert.equal(params.get('group'), group)
+    }
+    for (const muscle of musclesForExercise(exercise)) {
+      const [id] = check(muscleHref(muscle.id, '', origin))
+      assert.equal(muscleById(id!), muscle)
+      assert.ok(exercisesForMuscle(muscle).includes(exercise))
+    }
+    for (const action of exercise.actions) {
+      const [id] = check(actionHref(action, origin))
+      assert.equal(actionById(id!)?.id, action)
+      assert.ok(exercisesForAction(action).includes(exercise))
+    }
+    for (const split of splitsUsingExercise(exercise.name)) {
+      const [id] = check(withOrigin(splitHref(split.id), origin))
+      assert.equal(splitById(id!), split)
+    }
+  }
+  for (const invalid of ['#/library/%ZZ', '#/library/missing', '#/library/Bench%20press/extra', 'https://other.invalid/#/library/Bench%20press']) {
+    assert.equal(libraryReturnHref(invalid), undefined)
   }
 })

@@ -1,4 +1,5 @@
 import { exerciseCatalog, exerciseKey, muscleLabels } from '../exercises/catalog.ts'
+import { exerciseByName } from '../exercises/query.ts'
 import type { Exercise, Muscle } from '../exercises/types.ts'
 import { jointActionLabels, type JointAction } from '../jointActions.ts'
 import { actionReference } from './actions.ts'
@@ -85,7 +86,7 @@ export const exercisesForGroup = (group: Muscle) =>
   sortedExercises.filter(exercise => hasGroup(exercise, group))
 
 const groupSearch = (group: Muscle | '') => group ? '?group=' + group : ''
-function withOrigin(href: string, from?: string) {
+export function withOrigin(href: string, from?: string) {
   return from ? href + (href.includes('?') ? '&' : '?') + new URLSearchParams({ from }) : href
 }
 
@@ -110,4 +111,15 @@ export function anatomyReturnHref(from: string | null) {
     return muscleHref(id, Object.hasOwn(muscleLabels, group) ? group as Muscle : '', trainingBack)
   }
   return undefined
+}
+
+export function libraryReturnHref(from: string | null) {
+  const match = from?.match(/^#\/library\/([^/?#]+)$/)
+  if (!match) return undefined
+  try {
+    const exercise = exerciseByName(decodeURIComponent(match[1]))
+    return exercise ? exerciseHref(exercise) : undefined
+  } catch {
+    return undefined
+  }
 }

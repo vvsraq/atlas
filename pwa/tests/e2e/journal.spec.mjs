@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const heading = (scope, name) => scope.getByRole('heading', { name, exact: true })
@@ -43,13 +44,14 @@ test('a personal meal and its total survive reload and reopening', async ({ page
 
 test('a saved workout and its set survive reopening', async ({ page, context }) => {
   await openMyJournal(page)
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
   const editor = dialog(page)
   await editor.getByLabel('Workout name').fill('Test session')
   await editor.getByLabel('Exercise', { exact: true }).fill('Test row')
   await editor.getByLabel('Reps', { exact: true }).fill('8')
   await editor.getByLabel('Weight (lb)', { exact: true }).fill('60')
-  await button(editor, 'Save Workout').click()
+  await markDone(editor)
+  await button(editor, 'Finish workout').click()
   await expect(page.getByRole('button', { name: /^Test session/ })).toBeVisible()
   await page.close()
 
@@ -60,7 +62,8 @@ test('a saved workout and its set survive reopening', async ({ page, context }) 
   await expect(dialog(reopened)).toContainText('8 reps · 60 lb')
 })
 
-test('Nutrition opens directly and reloads offline with the saved meal', async ({ page, context }) => {
+test('Nutrition opens directly and reloads offline with the saved meal', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await openMyJournal(page)
   await saveTestMeal(page)
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))

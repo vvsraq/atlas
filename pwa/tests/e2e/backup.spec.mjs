@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { markDone, test } from './fixtures.mjs'
 import { readFile } from 'node:fs/promises'
 
 const storageKey = 'atlas.os.react.v1'
@@ -22,19 +23,20 @@ async function fillJournal(page) {
   await button(page, 'Demo data').click()
   await button(dialog(page), 'Open My Journal').click()
   await expect(dialog(page)).toBeHidden()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
   await dialog(page).getByLabel('Workout name').fill('Backup test session')
   await dialog(page).getByLabel('Exercise', { exact: true }).fill('Test row')
   await dialog(page).getByLabel('Reps', { exact: true }).fill('8')
   await dialog(page).getByLabel('Weight (lb)', { exact: true }).fill('60')
-  await button(dialog(page), 'Save Workout').click()
+  await markDone(dialog(page))
+  await button(dialog(page), 'Finish workout').click()
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
   await addMeal(page, 'Backup test meal', '425')
 }
 
 async function openBackup(page) {
   await page.getByRole('link', { name: 'Profile and settings' }).click()
-  await button(page, 'Privacy & Account').click()
+  await button(page, 'Export or restore journal').click()
 }
 
 async function exportBackup(page) {
@@ -72,12 +74,15 @@ test('a real exported backup restores entries and totals into a fresh profile', 
   try {
     const restored = await fresh.newPage()
     await restored.goto('./')
-    expect(await snapshot(restored)).toBeNull()
+    await button(restored, 'Skip setup, start logging').click()
+    await expect(restored.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
+    const empty = await snapshot(restored)
+    expect(JSON.parse(empty).personal).toEqual({ meals: [], workouts: [], days: {}, chats: [] })
     await openBackup(restored)
     await importBackup(restored, file)
     await expect(dialog(restored)).toContainText('My Journal: 1 meal, 1 workout, 1 day')
     await expect(dialog(restored)).toContainText('Workouts in progress in My Journal and Demo are cleared too.')
-    expect(await snapshot(restored)).toBeNull()
+    expect(await snapshot(restored)).toBe(empty)
     await button(dialog(restored), 'Restore backup').click()
     await expect(dialog(restored)).toBeHidden()
 
@@ -126,7 +131,7 @@ test('restore reports a quota error clearing drafts and succeeds on retry', asyn
   await button(dialog(page), 'Close').click()
   await addMeal(page, 'Newer test meal', '100')
   await nav(page, 'Home').click()
-  await button(page, 'Start Workout').click()
+  await button(page, 'Start workout').click()
   await dialog(page).getByLabel('Workout name').fill('Keep this draft on cleanup failure')
   await button(dialog(page), 'Close').click()
 
