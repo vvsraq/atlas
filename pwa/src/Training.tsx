@@ -21,10 +21,16 @@ function BackTitle({ title, href, label }: { title: string; href: string; label:
   )
 }
 
-function Detail({ title, tab, children }: { title: string; tab: 'splits' | 'principles'; children: ReactNode }) {
+function Detail({ title, tab, nutritionBack, children }: {
+  title: string; tab: 'splits' | 'principles'; nutritionBack?: string; children: ReactNode
+}) {
   return (
     <>
-      <BackTitle title={title} href={'#/training/' + tab} label={tab === 'splits' ? 'Back to Splits' : 'Back to Principles'} />
+      <BackTitle
+        title={title}
+        href={nutritionBack ?? '#/training/' + tab}
+        label={nutritionBack ? 'Back to Nutrition topic' : tab === 'splits' ? 'Back to Splits' : 'Back to Principles'}
+      />
       <article className="panel library-detail" aria-label={title}>
         {children}
         <p className="form-note">{trainingDisclaimer}</p>
@@ -128,7 +134,7 @@ function EffortTable() {
   )
 }
 
-function PrincipleDetail({ item }: { item: Principle }) {
+function PrincipleDetail({ item, nutritionBack }: { item: Principle; nutritionBack?: string }) {
   const { related } = item
   const from = principleHref(item.id)
   const links = [
@@ -145,7 +151,7 @@ function PrincipleDetail({ item }: { item: Principle }) {
     ...(related.actions ?? []).map(id => ({ name: jointActionLabels[id], href: actionHref(id, from) })),
   ]
   return (
-    <Detail title={item.name} tab="principles">
+    <Detail title={item.name} tab="principles" nutritionBack={nutritionBack}>
       <p>{item.summary}</p>
       <h2>Key points</h2>
       <Points items={item.points} />
@@ -161,7 +167,7 @@ function PrincipleDetail({ item }: { item: Principle }) {
   )
 }
 
-export function Training({ active, tab, id }: { active: boolean; tab: string; id: string }) {
+export function Training({ active, tab, id, nutritionBack }: { active: boolean; tab: string; id: string; nutritionBack?: string }) {
   const [splitQuery, setSplitQuery] = useState('')
   const [principleQuery, setPrincipleQuery] = useState('')
   const [days, setDays] = useState('')
@@ -173,7 +179,7 @@ export function Training({ active, tab, id }: { active: boolean; tab: string; id
   if (split || principle) {
     return (
       <div className="screen connecting exercise-library">
-        {split ? <SplitDetail split={split} /> : principle && <PrincipleDetail item={principle} />}
+        {split ? <SplitDetail split={split} /> : principle && <PrincipleDetail item={principle} nutritionBack={nutritionBack} />}
       </div>
     )
   }
