@@ -89,7 +89,14 @@ export function SectionTitle({title,action,onClick,icon}:{title:string;action?:s
   return onClick ? <button type="button" className="section-title" onClick={onClick} aria-label={action ?? title}>{body}</button> : <h2 className="section-title">{body}</h2>
 }
 export function Row({icon,label,description,end,onClick,href,arrow=false}:{icon:Glyph;label:ReactNode;description?:string;end?:ReactNode;onClick?:()=>void;href?:string;arrow?:boolean}) {
-  const body=<><i><Icon name={icon}/></i><span className="row-content"><span className="row-label">{label}{description && <small>{description}</small>}</span>{end !== undefined && <span className="row-end">{end}</span>}{arrow && <Icon name="right" size={15}/>}</span></>
+  const body = <>
+    <i><Icon name={icon}/></i>
+    <span className="row-content">
+      <span className="row-label">{label}{description && <small>{description}</small>}</span>
+      {end !== undefined && <>{' '}<span className="row-end">{end}</span></>}
+      {arrow && <Icon name="right" size={15}/>}
+    </span>
+  </>
   if (href) return <a className="row" href={href}>{body}</a>
   return onClick ? <button type="button" className="row" onClick={onClick}>{body}</button> : <div className="row">{body}</div>
 }

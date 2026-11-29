@@ -178,7 +178,20 @@ export function Calories({day,setDay,totals,goals,demo,go,info}:Dashboard & {go:
     <section className="panel calorie-hero">
       <Ring value={percent(value,goal)} size={174} stroke={12} variant="calorie-ring"><Icon name="calories" size={30}/><strong>{fmt(value)}</strong>{goal>0 && <><span>of {fmt(goal)} kcal</span><small>{Math.floor(value/goal*100)}%</small></>}</Ring>
       <div className="grid three calorie-stats">
-        {([{name:'Daily Goal',value:goal,icon:'goal'},{name:'Consumed',value,icon:'food'},{name:'Remaining',value:Math.max(0,goal-value),icon:'calories'}] as const).map(stat=><div key={stat.name}><Icon name={stat.icon}/><strong>{(!goal && stat.name!=='Consumed')?'—':fmt(stat.value)+' kcal'}</strong><span>{stat.name}</span></div>)}
+        {([
+          { name: 'Daily Goal', value: goal, icon: 'goal' },
+          { name: 'Consumed', value, icon: 'food' },
+          { name: 'Remaining', value: Math.max(0, goal - value), icon: 'calories' },
+        ] as const).map(stat => (
+          <div key={stat.name}>
+            <Icon name={stat.icon}/>
+            <strong>{!goal && stat.name !== 'Consumed'
+              ? '—'
+              : <>{fmt(stat.value)}<small> kcal</small></>}
+            </strong>
+            <span>{stat.name}</span>
+          </div>
+        ))}
       </div>
     </section>
     <section className="panel chart-panel calorie-chart">
