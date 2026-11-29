@@ -4,6 +4,9 @@ import { personalRecords, prHint } from './workoutRecords'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
 import { BarcodeScanner } from './BarcodeScanner'
+import { CopyDiary } from './CopyDiary'
+import { HydrationSettingsForm, WaterLog } from './Hydration'
+import { SavedFoods } from './SavedFoods'
 import { NutritionLearn } from './NutritionLearn'
 import { nutritionTopicReturnHref } from './nutrition/topics'
 import { Training } from './Training'
@@ -24,6 +27,7 @@ import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, T
 import { slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs } from './nutrition/micronutrients'
 import { activeGoals, effectiveTargets } from './nutrition/targets'
+import { hydrationSummary, waterLabel } from './nutrition/hydration'
 import { Icon, Row, SectionTitle } from './scene'
 import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, withoutIncompleteSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
@@ -43,7 +47,8 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; movement?:JointAction; meal?:Meal; slot?:MealSlot; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string; sets?:string[]}
+type LogKey = 'steps' | 'sleep'
+type Modal={kind:string; day?:string; movement?:JointAction; meal?:Meal; slot?:MealSlot; workout?:Workout; title?:string; message?:string; logKey?:LogKey; resumed?:boolean; exercise?:string; sets?:string[]}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -74,6 +79,9 @@ export function App() {
   const meals=journal.meals.filter(meal=>meal.day===day)
   const totals=mealTotals(meals)
   const log=journal.days[day]??{}
+  const hydrationBody = state.demo ? demoBody : state.body
+  const savedWaterGoal = state.demo ? state.sampleGoals?.water ?? 0 : rawGoals.water
+  const hydration = hydrationSummary(log, savedWaterGoal, hydrationBody, journal.hydration)
   const [path, search] = route.split('?')
   const params = new URLSearchParams(search)
   const [screen, section = '', entry = '', ...remainder] = path.split('/')
@@ -99,7 +107,7 @@ export function App() {
   const active = tabForScreen(current)
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
-    setModal({kind})
+    setModal({kind, day})
   }
   const close=()=>setModal(undefined)
   const info=(title:string,message:string)=>setModal({kind:'info',title,message})
@@ -397,16 +405,21 @@ export function App() {
   function saveMeal(entry: Meal, signal?: AbortSignal) {
     return saveJournal(latest => ({ meals: saveEntry(latest.meals, entry) }), 'Meal saved', signal)
   }
-  function saveLog(key:keyof DayLog,value?:number) {
+  function updateDay(date: string, change: (log: DayLog) => DayLog, message: string) {
     return saveJournal(latest=>{
       const days={...latest.days}
-      const changed={...days[day]}
-      if(value===undefined)delete changed[key]
-      else changed[key]=value
-      if(Object.keys(changed).length)days[day]=changed
-      else delete days[day]
+      const changed=change({ ...days[date] })
+      if(Object.keys(changed).length)days[date]=changed
+      else delete days[date]
       return {days}
-    },value===undefined?'Entry deleted':'Entry saved')
+    }, message)
+  }
+  function saveLog(key: LogKey, value?: number) {
+    return updateDay(day, changed => {
+      if (value === undefined) delete changed[key]
+      else changed[key] = value
+      return changed
+    }, value === undefined ? 'Entry deleted' : 'Entry saved')
   }
   async function switchMode() {
     const demo=!state.demo
@@ -435,7 +448,7 @@ export function App() {
     const text=prompt.trim()
     if(!text||sending.current)return
     sending.current=true
-    const chat:Chat={id:uid(),prompt:text,response:summarize(journal,day,text),time:'Today, '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+    const chat:Chat={id:uid(),prompt:text,response:summarize(journal,day,text,hydration.unit),time:'Today, '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
     try {
       if(await saveJournal(latest=>({chats:[chat,...latest.chats]}))){
         setPrompt('')
@@ -459,11 +472,32 @@ export function App() {
   function renderModal():{title:string;content:ReactNode}|undefined {
     if(!modal)return
     const {kind,meal,workout,logKey,slot}=modal
+    const selectedDay = modal.day ?? day
     switch(kind) {
       case 'info': return {title:modal.title!,content:<p className="sheet-copy">{modal.message}</p>}
       case 'mode': return {title:state.demo?'Demo data':'My journal',content:<><p className="sheet-copy">{state.demo?'You are browsing sample data. Entries saved in this mode stay in the demo journal. Switch to My Journal for your own entries.':'Your entries are stored in this browser on this device. The demo has its own sample journal.'}</p><button className="primary" onClick={switchMode}>{state.demo?'Open My Journal':'Open Demo'}</button></>}
       case 'meals': return {title:'Meals',content:<><p className="sheet-copy">{formatDate(day)}</p><button className="primary" onClick={()=>action('meal')}><Icon name="plus" size={17}/>Log Meal</button><div className="sheet-list">{meals.length?meals.map(item=><Row key={item.id} icon="nutrition" label={item.name} arrow onClick={()=>openMeal(item)}/>):<p>No meals logged for this day.</p>}</div></>}
       case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} slot={slot} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
+      case 'saved-foods': return { title: 'Saved foods and recipes', content: (
+        <SavedFoods foods={journal.foods ?? []} recipes={journal.recipes ?? []} day={selectedDay}
+          log={async entry => { const saved = await saveMeal(entry); if (saved) close(); return saved }}
+          saveFood={food => saveJournal(latest => ({ foods: saveEntry(latest.foods ?? [], food) }), 'Food saved')}
+          saveRecipe={recipe => saveJournal(latest => ({ recipes: saveEntry(latest.recipes ?? [], recipe) }), 'Recipe saved')}
+          remove={(item, id) => saveJournal(latest => item === 'food'
+            ? { foods: removeEntry(latest.foods ?? [], id) }
+            : { recipes: removeEntry(latest.recipes ?? [], id) }, 'Deleted from saved foods')} />
+      ) }
+      case 'copy-diary': return { title: 'Copy meals', content: (
+        <CopyDiary initialDestination={selectedDay} meals={journal.meals} copy={async (entries, destination) => {
+          const copied = entries.map(entry => ({ ...entry, id: uid(), day: destination, slot: slotOf(entry) }))
+          const saved = await saveJournal(latest => ({ meals: [...latest.meals, ...copied] }), 'Meals copied')
+          if (saved) {
+            if (destination !== day) setPickedDay(destination)
+            close()
+          }
+          return saved
+        }} />
+      ) }
       case 'barcode': return { title: 'Scan barcode', content: (
         <BarcodeScanner demo={state.demo} onManualMeal={() => {
           selectCurrentNutritionDay()
@@ -543,14 +577,55 @@ export function App() {
         </> }
       }
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
-      case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
+      case 'steps': case 'sleep': return {title:'Log '+({steps:'Steps',sleep:'Sleep'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
+      case 'water': {
+        const selectedLog = journal.days[selectedDay] ?? {}
+        return { title: 'Log water', content: (
+          <WaterLog day={selectedDay} log={selectedLog} hydration={hydrationSummary(selectedLog, savedWaterGoal, hydrationBody, journal.hydration)}
+            add={ml => {
+              const entry = { id: uid(), ml }
+              return updateDay(selectedDay, current => ({ ...current, waterEntries: [...(current.waterEntries ?? []), entry] }), 'Water logged')
+            }}
+            remove={id => updateDay(selectedDay, current => {
+              if (id === undefined) delete current.water
+              else {
+                const entries = removeEntry(current.waterEntries ?? [], id)
+                if (entries.length) current.waterEntries = entries
+                else delete current.waterEntries
+              }
+              return current
+            }, 'Water entry removed')} />
+        ) }
+      }
+      case 'hydration-settings': return { title: 'Hydration settings', content: (
+        <HydrationSettingsForm hydration={hydration} stored={journal.hydration} save={async settings => {
+          const saved = await saveJournal(() => ({ hydration: settings }), 'Hydration settings saved')
+          if (saved) close()
+          return saved
+        }} />
+      ) }
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
       case 'targets': return {title:'Body and targets',content:state.demo
         ? <><p className="sheet-copy">The demo uses sample measurements and sample goals. Switch to My Journal to enter your own.</p><button className="primary" onClick={switchMode}>Open My Journal</button></>
         : <TargetsForm body={state.body} overrides={state.targetOverrides} onSave={async (body,overrides)=>{
           if(await persist(latest=>{const next={...latest};if(body)next.body=body;else delete next.body;if(overrides)next.targetOverrides=overrides;else delete next.targetOverrides;return next},'Targets saved'))close()
         }}/>}
-      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={rawGoals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
+      case 'goals': return { title: 'Edit Goals', content: (
+        <GoalForm goals={rawGoals} demo={state.demo} hydration={hydration} onSave={async (goals, waterTargetMl) => {
+          const goalKey = state.demo ? 'sampleGoals' : 'goals'
+          const journalKey = state.demo ? 'sample' : 'personal'
+          if (await persist(latest => {
+            const next = { ...latest, [goalKey]: goals }
+            if (waterTargetMl !== undefined) {
+              const journal = latest[journalKey]
+              next[journalKey] = {
+                ...journal, hydration: { unit: journal.hydration?.unit ?? hydration.unit, targetMl: waterTargetMl },
+              }
+            }
+            return next
+          }, 'Goals saved')) close()
+        }} />
+      ) }
       case 'profile': return {title:'Edit Profile',content:<ProfileForm profile={person} onSave={async next=>{if(await saveProfile(next))close()}}/>}
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}
@@ -585,12 +660,13 @@ export function App() {
         href={link(item.route)} onClick={() => { if (item.route === 'alfred') setChatId('') }}>{item.label}</a>)}
     </nav>
     <main id="screen" ref={mainRef}>
-      {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
-      {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}/>}
+      {current==='' && <Home {...dashboard} hydration={hydration} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
+      {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}
+        hydration={hydration} openWater={()=>action('water')} openHydrationSettings={()=>action('hydration-settings')} openSavedFoods={()=>action('saved-foods')} openCopy={()=>action('copy-diary')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
-        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={Boolean(state.body)} switchJournal={() => action('mode')} />}
+        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={Boolean(state.body)} switchJournal={() => action('mode')} hydration={() => action('hydration-settings')} />}
       {current==='friends' && <Friends person={person} history={workoutHistory} today={state.demo ? demoDay : today} detailed={detailed}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
@@ -609,7 +685,7 @@ export function App() {
           <Row icon="nutrition" label="Meals logged" end={meals.length} arrow onClick={()=>go('nutrition')}/>
           <Row icon="workouts" label="Workouts saved" end={workoutHistory.filter(workout=>workout.day===day).length} arrow onClick={()=>go('workouts')}/>
           <Row icon="sleep" label="Sleep" end={log.sleep===undefined?'—':fmt(log.sleep)+' hr'} arrow onClick={()=>action('sleep')}/>
-          <Row icon="water" label="Hydration" end={log.water===undefined?'—':fmt(log.water)+' gal'} arrow onClick={()=>action('water')}/>
+          <Row icon="water" label="Hydration" end={hydration.hasEntries ? waterLabel(hydration.totalMl, hydration.unit) : '—'} arrow onClick={()=>action('water')}/>
         </section>
         {coverage && (
           <JointActionCoverage

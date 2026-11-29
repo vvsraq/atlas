@@ -62,11 +62,16 @@ function MealRow({ meal, open }: { meal: Meal; open: (meal: Meal) => void }) {
   </button>
 }
 
-export function DiaryMeals({ meals, openMeals, openMeal, add }: {
+export function DiaryMeals({ meals, openMeals, openMeal, add, openSavedFoods, openCopy }: {
   meals: Meal[]; openMeals: () => void; openMeal: (meal: Meal) => void; add: (slot: MealSlot) => void
+  openSavedFoods: () => void; openCopy: () => void
 }) {
   return <section className="panel list meals diary" aria-label="Diary">
     <SectionTitle title="Meals" onClick={openMeals} />
+    <div className="nutrition-actions">
+      <button className="secondary" onClick={openSavedFoods}>Saved foods</button>
+      <button className="secondary" onClick={openCopy}>Copy meals</button>
+    </div>
     {groupBySlot(meals).map(({ slot, meals: inSlot, totals }) => <div key={slot} className="diary-group" data-slot={slot}>
       <div className="diary-head">
         <h3>{slotLabels[slot]}</h3>
