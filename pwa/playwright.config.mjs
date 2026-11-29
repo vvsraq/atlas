@@ -9,11 +9,13 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   use: {
     ...devices['iPhone 13'],
-    browserName: 'chromium',
     baseURL,
     trace: 'retain-on-failure',
-    launchOptions: executablePath ? { executablePath } : undefined,
   },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium', launchOptions: executablePath ? { executablePath } : undefined } },
+    { name: 'webkit-iphone-13', use: { browserName: 'webkit', ...devices['iPhone 13'] } },
+  ],
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4179 --strictPort --base /atlas/',
     url: baseURL,

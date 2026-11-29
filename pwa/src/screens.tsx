@@ -2,7 +2,7 @@ import { countRecordsInRange } from './workoutRecords'
 import { type nextPlannedWorkout } from './interfaceSettings'
 import { nutritionLearnHref } from './nutrition/topics'
 import { useMemo, useState } from 'react'
-import { dayDate, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
+import { dayDate, daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
@@ -16,8 +16,9 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
   const latest = history.reduce<Workout | undefined>((latest, workout) => (
     workout.day <= day && (!latest || workout.day >= latest.day) ? workout : latest
   ), undefined)
-  const weekStart = shiftDay(day, -dayDate(day).getDay())
-  const weekEnd = shiftDay(weekStart, 6)
+  const week = daysOfWeek(day)
+  const weekStart = week[0]
+  const weekEnd = week[6]
   const weekly = useMemo(() => {
     if (!detailed) return undefined
     const recent = history.filter(workout => workout.day >= weekStart && workout.day <= weekEnd)
@@ -53,6 +54,7 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
     ) : (latest || weekly?.sessions) ? (
       <section className="panel home-journal">
         <h2>{weekly ? 'Sets this week' : 'Last time'}</h2>
+        {weekly && <p className="form-note">{formatDate(weekStart)} – {formatDate(weekEnd)}</p>}
         {weekly ? (
           <div className="weekly-summary">
             <span><strong>{weekly.sets}</strong> sets</span>
@@ -64,6 +66,11 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
         ))}
       </section>
     ) : null}
+    <section className="panel list" aria-label="Journal tools">
+      <Row icon="nutrition" label="Nutrition" description="Journal and Learn" arrow href="#/nutrition"/>
+      <Row icon="activity" label="Progress" description="Joint Action Coverage" arrow href="#/progress"/>
+      <Row icon="workouts" label="Training" arrow href="#/training"/>
+    </section>
     <div className="grid two">
       <Metric name="Steps" icon="steps" value={log.steps??0} target={goals.steps} onClick={()=>go('steps')} large/>
       <Metric name="Calories" icon="calories" value={totals.calories} target={goals.calories} onClick={()=>go('calories')} large/>

@@ -15,23 +15,25 @@ export function parseRir(value: string): number | undefined {
 const key = (name: string) => exerciseKey(exerciseByName(name)?.name ?? name)
 type Candidate = Omit<SetRecord, 'weight'> & { weight: number | null }
 
+export const prHint = 'PR: a heavier load for the same exercise than in any earlier finished workout in this journal. First logs and ties do not count.'
+
+// Compare sets with earlier workouts in journal date order, using save order on the same day.
 function recordTracker() {
-  const best = new Map<string, { weight: number; repsByWeight: Map<number, number> }>()
+  const best = new Map<string, number>()
   return (sets: readonly Candidate[]) => {
-    const newExercises = new Set<string>()
-    const records = new Set<string>()
+    const heaviest = new Map<string, { id: string; weight: number }>()
     for (const { id, exercise, reps, weight } of sets) {
       if (!exercise.trim() || !Number.isSafeInteger(reps) || reps <= 0 ||
         weight === null || !Number.isFinite(weight) || weight < 0) continue
       const name = key(exercise)
+      const current = heaviest.get(name)
+      if (!current || weight > current.weight) heaviest.set(name, { id, weight })
+    }
+    const records = new Set<string>()
+    for (const [name, { id, weight }] of heaviest) {
       const prior = best.get(name)
-      const priorReps = prior?.repsByWeight.get(weight)
-      if (!prior) newExercises.add(name)
-      if (prior && !newExercises.has(name) &&
-        (weight > prior.weight || (priorReps !== undefined && reps > priorReps))) records.add(id)
-      const repsByWeight = prior?.repsByWeight ?? new Map<number, number>()
-      repsByWeight.set(weight, Math.max(priorReps ?? 0, reps))
-      best.set(name, { weight: Math.max(prior?.weight ?? 0, weight), repsByWeight })
+      if (prior !== undefined && weight > prior) records.add(id)
+      if (prior === undefined || weight > prior) best.set(name, weight)
     }
     return records
   }

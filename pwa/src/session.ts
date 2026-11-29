@@ -5,7 +5,7 @@ import { isRir } from './workoutRecords.ts'
 export const sessionKey = 'atlas.os.react.session.v1'
 
 // A blank weight is null so it is distinct from an entered 0. Finished workouts still store a number.
-export type DraftSet = Omit<SetRecord, 'weight'> & { weight: number | null }
+export type DraftSet = Omit<SetRecord, 'weight'> & { weight: number | null; done?: boolean }
 export type DraftWorkout = Omit<Workout, 'sets'> & { sets: DraftSet[] }
 
 export type Sessions = {
@@ -26,7 +26,7 @@ export function putSession(sessions: Sessions, demo: boolean, workout: DraftWork
 }
 
 export function loggedSets(workout: DraftWorkout) {
-  return workout.sets.filter(set => set.exercise.trim())
+  return workout.sets.filter(set => set.done && validDraftSet(set))
 }
 
 function mergeValue<T>(base: T, local: T, stored: T): T {
@@ -36,7 +36,7 @@ function mergeValue<T>(base: T, local: T, stored: T): T {
 }
 
 function sameSet(a: DraftSet, b: DraftSet) {
-  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight) && a.rir === b.rir
+  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight) && a.rir === b.rir && a.done === b.done
 }
 
 function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T | null): T | null {
@@ -57,7 +57,11 @@ function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T
     reps: mergeValue(origin.reps, local.reps, stored.reps),
     weight: mergeValue(origin.weight, local.weight, stored.weight),
     rir: mergeValue(origin.rir, local.rir, stored.rir),
+    done: mergeValue(origin.done, local.done, stored.done),
   }
+  // A completion from one tab cannot certify values edited in another tab.
+  if (merged.done && ![local, stored].some(set => set.done && sameSet(set, merged))) merged.done = false
+  if (merged.done === undefined) delete merged.done
   if (merged.rir === undefined) delete merged.rir
   return merged
 }
@@ -104,6 +108,16 @@ export function mergeSavedWorkout(base: Workout, local: Workout, stored: Workout
   }
 }
 
+export function validDraftSet({ exercise, reps, weight }: DraftSet) {
+  return Boolean(exercise.trim()) && Number.isSafeInteger(reps) && reps > 0 && reps <= 1000 &&
+    weight !== null && Number.isFinite(weight) && weight >= 0 && weight <= 10000
+}
+
+export function incompleteSets(draft: DraftWorkout) {
+  return draft.sets.flatMap((set, index) => set.done && validDraftSet(set) ? [] :
+    [`Set ${index + 1}${set.exercise.trim() ? ' · ' + set.exercise.trim() : ''}`])
+}
+
 export function validateFinishedWorkout(draft: DraftWorkout): { workout: Workout } | { error: string } {
   const name = draft.name.trim()
   if (!name) return { error: 'Enter a workout name.' }
@@ -137,7 +151,7 @@ export function sameDraft(a: DraftWorkout | null, b: DraftWorkout | null) {
 
 function draft(value: unknown): DraftWorkout | null {
   if (!value || typeof value !== 'object') return null
-  const workout = value as Workout
+  const workout = value as DraftWorkout
   if (typeof workout.id !== 'string' || workout.id.trim() === '') return null
   if (typeof workout.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(workout.day)) return null
   if (typeof workout.name !== 'string') return null
@@ -151,7 +165,9 @@ function draft(value: unknown): DraftWorkout | null {
     if (set.weight !== null && (typeof set.weight !== 'number' || !Number.isFinite(set.weight) || set.weight < 0)) return null
     ids.add(set.id)
   }
-  return { ...workout, sets: workout.sets.map(({ rir, ...set }) => isRir(rir) ? { ...set, rir } : set) }
+  return { ...workout, sets: workout.sets.map(({ rir, done, ...set }) => ({
+    ...set, ...(isRir(rir) ? { rir } : {}), ...(typeof done === 'boolean' ? { done } : {}),
+  })) }
 }
 
 export function loadSessions(storage: Pick<Storage, 'getItem'>): Sessions {

@@ -2,8 +2,8 @@ import { initialState, type Journal, type State } from './data.ts'
 import { splits, weekdays } from './training/splits.ts'
 
 export const interfaceSettingsKey = 'atlas.os.interface.v1'
-export const themes = ['System', 'Dark', 'Light'] as const
-export const modes = ['Keep it simple', 'Show me everything'] as const
+export const themes = ['System', 'Light', 'Dark'] as const
+export const modes = ['Simple', 'Detailed'] as const
 export const experienceLevels = ['Just starting', 'A while', 'Years'] as const
 export type InterfaceSettings = {
   version: 1
@@ -35,7 +35,8 @@ export function loadInterfaceSettings(storage: Pick<Storage, 'getItem'>): Interf
       ...defaults,
       setupDone: value.setupDone === true,
       theme: choice(themes, value.theme) ? value.theme : defaults.theme,
-      mode: choice(modes, value.mode) ? value.mode : defaults.mode,
+      mode: value.mode === 'Show me everything' ? 'Detailed'
+        : choice(modes, value.mode) ? value.mode : defaults.mode,
       experience: choice(experienceLevels, value.experience) ? value.experience : defaults.experience,
       days,
     }
@@ -50,9 +51,13 @@ export function hasEntries(journal: Journal) {
 }
 
 export function hasExistingJournal(state: State) {
-  return hasEntries(state.personal) || JSON.stringify(state.sample) !== JSON.stringify(initialState().sample)
+  return !state.demo || hasEntries(state.personal) ||
+    Object.values(state.profile).some(value => Boolean(value?.trim())) ||
+    Boolean(state.sampleProfile) || JSON.stringify(state.sample) !== JSON.stringify(initialState().sample)
 }
 
+// Training days place sessions on Home’s week strip. Beginners get up to three exercises
+// per planned session. Other experience levels and an unknown level use the full plan.
 export function plannedWeek({ days, experience }: Pick<InterfaceSettings, 'days' | 'experience'>) {
   const splitId = days.length >= 4 ? 'upper-lower-4'
     : days.length === 3 ? 'full-body-3' : 'full-body-2'

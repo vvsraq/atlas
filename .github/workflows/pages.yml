@@ -31,7 +31,7 @@ jobs:
         working-directory: pwa
         env:
           VITE_BUILD_ID: ${{ github.sha }}
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: pwa
       - run: npm run test:e2e
         working-directory: pwa

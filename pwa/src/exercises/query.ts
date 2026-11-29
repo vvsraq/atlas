@@ -14,9 +14,12 @@ export type ExerciseFilters = {
   muscle: Muscle | ''
   equipment: Equipment | ''
   action: JointAction | ''
+  back: boolean
 }
 
-const blankFilters: ExerciseFilters = { query: '', muscle: '', equipment: '', action: '' }
+const backMuscles: readonly Muscle[] = ['lats', 'upperBack', 'lowerBack', 'traps']
+
+const blankFilters: ExerciseFilters = { query: '', muscle: '', equipment: '', action: '', back: false }
 
 const exerciseIndex = [...exerciseCatalog].sort((a, b) => a.name.localeCompare(b.name)).map(exercise => {
   const groups = [...exercise.primary, ...exercise.secondary]
@@ -36,9 +39,11 @@ const exerciseLookup = new Map(exerciseIndex.flatMap(({ exercise, nameKey, alias
 ))
 
 export function filterExercises(filters: Partial<ExerciseFilters> = {}): Exercise[] {
-  const { query, muscle, equipment, action } = { ...blankFilters, ...filters }
+  const { query, muscle, equipment, action, back } = { ...blankFilters, ...filters }
   const key = exerciseKey(query)
   return exerciseIndex.filter(({ exercise, groups, searchKeys }) =>
+    // Back is a quick filter for exercises that primarily train the back.
+    (!back || exercise.primary.some(group => backMuscles.includes(group))) &&
     (!muscle || groups.includes(muscle)) &&
     (!equipment || exercise.equipment === equipment) &&
     (!action || exercise.actions.includes(action)) &&

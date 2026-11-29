@@ -3,8 +3,9 @@ import { experienceLevels, modes, plannedWeek, themes, type InterfaceSettings } 
 import { weekdays } from './training/splits'
 import { Icon, asset } from './scene'
 
-const experienceNotes = ['New, or under 6 months', '6 months to 2 years', '2 years or more']
-const modeNotes = ['Weight, reps, done.', 'Shows personal records and exercise aliases.']
+const experienceNotes = ['Up to three exercises per planned workout.', 'Full exercise list in planned workouts.', 'Full exercise list in planned workouts.']
+const setupDefaults = 'Defaults: unknown experience (neutral guidance and full plans), Simple logging, System theme, and no scheduled days.'
+const modeNotes = ['Shows weight and reps.', 'Also shows reps left, personal records, weekly totals, and exercise aliases.']
 
 function Options<T extends string>({ label, values, value, notes, onChange }: {
   label: string
@@ -53,7 +54,7 @@ export function Onboarding({ settings, finish, cancel }: {
   useEffect(() => { heading.current?.focus() }, [step])
   const update = (patch: Partial<InterfaceSettings>) => setDraft(previous => ({ ...previous, ...patch }))
   const complete = (start: boolean) => finish({
-    experience: draft.experience, mode: draft.mode, days: draft.days, setupDone: true,
+    experience: draft.experience, mode: draft.mode, theme: draft.theme, days: draft.days, setupDone: true,
   }, start)
 
   return (
@@ -62,14 +63,15 @@ export function Onboarding({ settings, finish, cancel }: {
         <>
           <img className="setup-mark" src={asset('atlas-60.png')} alt="Atlas" width="60" height="60" />
           <h1 ref={heading} tabIndex={-1}>Write down your lifts. Watch them add up.</h1>
-          <Options label="How long have you been lifting?" values={experienceLevels}
+          <Options label="Lifting experience (optional)" values={experienceLevels}
             value={draft.experience} notes={experienceNotes} onChange={experience => update({ experience })} />
-          <Options label="How should Atlas look?" values={modes}
+          <Options label="Logging mode" values={modes}
             value={draft.mode} notes={modeNotes} onChange={mode => update({ mode })} />
-          <p className="form-note">You can change both in Settings.</p>
-          <button className="primary" disabled={!draft.experience}
-            aria-describedby={!draft.experience ? 'setup-reason' : undefined} onClick={() => setStep(1)}>Continue</button>
-          {!draft.experience && <p id="setup-reason" className="form-note">Pick your lifting experience to continue.</p>}
+          <Options label="Theme" values={themes} value={draft.theme}
+            notes={['Follows your device appearance.', 'Uses a light background.', 'Uses a dark background.']}
+            onChange={theme => update({ theme })} />
+          <p className="form-note">{setupDefaults}</p>
+          <button className="primary" onClick={() => setStep(1)}>Continue</button>
           <button className="text-button" onClick={() => cancel ? cancel() : finish({ setupDone: true })}>
             {cancel ? 'Cancel setup' : 'Skip setup, start logging'}
           </button>
@@ -81,7 +83,7 @@ export function Onboarding({ settings, finish, cancel }: {
             <progress aria-label="Setup progress" value={2} max={3} /><span>2 of 3</span>
           </div>
           <h1 ref={heading} tabIndex={-1}>Which days can you train?</h1>
-          <p className="form-note">Pick the days that fit your week.</p>
+          <p className="form-note">Optional. These days show planned workouts on Home. Skip to leave the schedule open.</p>
           <DayChoices days={draft.days} change={days => update({ days })} />
           <button className="primary" disabled={!draft.days.length}
             aria-describedby={!draft.days.length ? 'setup-reason' : undefined} onClick={() => setStep(2)}>Next</button>
@@ -104,6 +106,7 @@ export function Onboarding({ settings, finish, cancel }: {
             <li key={session.day}><strong>{weekdays[session.day]}</strong><span>{session.name}
               {session.exercises.length > 0 && <small>{session.exercises.join(", ")}</small>}</span></li>
           ))}</ul>}
+          <p className="form-note">{draft.experience || 'Unknown experience'} · {draft.mode} logging · {draft.theme} theme</p>
           <p className="form-note">You can change your answers in Settings.</p>
           <button className="primary" onClick={() => complete(true)}>Start workout</button>
           <button className="secondary" onClick={() => complete(false)}>Save plan</button>
@@ -124,27 +127,31 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
   return (
     <div className="screen settings-screen">
       <h1 tabIndex={-1}>You</h1>
-      <p className="form-note">Tap any answer to change it.</p>
+      <p className="form-note">{setupDefaults}</p>
       <section className="settings-group" aria-label="Look">
-        <h2>Look</h2>
+        <h2>Appearance and logging</h2>
         <label>Theme<select value={settings.theme} onChange={event => save({ theme: event.target.value as InterfaceSettings['theme'] })}>
           {themes.map(theme => <option key={theme}>{theme}</option>)}
         </select></label>
+        <p className="form-note">Theme changes the app colors. System follows your device.</p>
         <label>Logging mode<select value={settings.mode} onChange={event => save({ mode: event.target.value as InterfaceSettings['mode'] })}>
           {modes.map(mode => <option key={mode}>{mode}</option>)}
         </select></label>
+        <p className="form-note">{modeNotes[modes.indexOf(settings.mode)]}</p>
       </section>
-      <section className="settings-group" aria-label="Training">
-        <h2>Training</h2>
+      <section className="settings-group" aria-label="Training preferences">
+        <h2>Training preferences</h2>
         <label>Lifting experience<select value={settings.experience} onChange={event => save({ experience: event.target.value as InterfaceSettings['experience'] })}>
           <option value="">Not set</option>
           {experienceLevels.map(level => <option key={level}>{level}</option>)}
         </select></label>
+        <p className="form-note">Just starting shortens planned workouts. Unknown experience uses neutral guidance and full plans.</p>
+        <p className="form-note">Selected days mark planned workouts on Home.</p>
         <DayChoices days={settings.days} change={days => save({ days })} />
       </section>
       <section className="settings-group" aria-label="Journal">
         <h2>Journal</h2>
-        <button className="settings-link" onClick={backup}>Back up and restore <Icon name="right" size={16} /></button>
+        <button className="settings-link" onClick={backup}>Export or restore journal <Icon name="right" size={16} /></button>
         <button className="settings-link" onClick={switchJournal}>Switch journal <Icon name="right" size={16} /></button>
         <a className="settings-link" href="#/profile">Profile <Icon name="right" size={16} /></a>
         <button className="settings-link" onClick={redo}>Redo setup <Icon name="right" size={16} /></button>

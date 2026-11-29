@@ -662,7 +662,7 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
 }
 .library-quick-filters button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .library-more h2 { margin-top: 12px; }
-.logger-columns { grid-template-columns: 26px repeat(2, minmax(0, 1fr)) 32px; gap: 6px; }
+.logger-columns { grid-template-columns: 26px repeat(2, minmax(0, 1fr)) 48px; gap: 6px; }
 .logger-details { padding-inline-start: 32px; }
 .workout-logger .set-ready { border-color: var(--border); background: var(--raised); }
 .set-done { color: var(--ink); }

@@ -37,15 +37,16 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
 }) {
   const searchRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
+  const [back, setBack] = useState(false)
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const [gear, setGear] = useState<Equipment | ''>('')
   const [action, setAction] = useState<JointAction | ''>('')
   const selected = active && exercisePath ? resolveExercise(exercisePath) : undefined
   const matches = useMemo(
-    () => active && !selected ? filterExercises({ query, muscle, equipment: gear, action }) : [],
-    [active, selected, query, muscle, gear, action],
+    () => active && !selected ? filterExercises({ query, muscle, equipment: gear, action, back }) : [],
+    [active, selected, query, muscle, gear, action, back],
   )
-  const filtered = Boolean(muscle || gear || action || query.trim())
+  const filtered = Boolean(back || muscle || gear || action || query.trim())
 
   if (!active) return null
 
@@ -144,9 +145,12 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
           />
         </label>
         <div className="library-quick-filters" role="group" aria-label="Quick filters">
-          {(['lats', 'chest', 'quads'] as const).map(group => (
+          <button type="button" aria-pressed={back} onClick={() => { setBack(!back); setMuscle('') }}>
+            Back
+          </button>
+          {(['chest', 'quads'] as const).map(group => (
             <button key={group} type="button" aria-pressed={muscle === group}
-              onClick={() => setMuscle(muscle === group ? '' : group)}>
+              onClick={() => { setBack(false); setMuscle(muscle === group ? '' : group) }}>
               {muscleLabels[group]}
             </button>
           ))}
@@ -175,6 +179,7 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
           </label>
           {filtered && (
             <button type="button" className="text-button" onClick={() => {
+              setBack(false)
               setQuery('')
               setMuscle('')
               setGear('')

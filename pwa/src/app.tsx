@@ -1,6 +1,6 @@
 import { InterfaceSettingsScreen, Onboarding } from './Onboarding'
 import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, type InterfaceSettings } from './interfaceSettings'
-import { personalRecords } from './workoutRecords'
+import { personalRecords, prHint } from './workoutRecords'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
 import { NutritionLearn } from './NutritionLearn'
@@ -21,7 +21,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [
@@ -41,7 +41,7 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean}
+type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -50,6 +50,7 @@ export function App() {
   const [settings, setSettings] = useState(() => loadInterfaceSettings(localStorage))
   const [setup, setSetup] = useState<'first' | 'redo' | null>(() =>
     !settings.setupDone && !hasExistingJournal(state) && !sessions.personal && !sessions.sample ? 'first' : null)
+  // Detailed affects presentation only. Theme independently follows the device or an explicit choice.
   const detailed = settings.mode === modes[1]
   const [route,setRoute]=useState(getRoute)
   const [today, setToday] = useState(dateKey)
@@ -59,6 +60,7 @@ export function App() {
   const [prompt,setPrompt]=useState('')
   const [chatId,setChatId]=useState('')
   const sending=useRef(false)
+  const finishing=useRef(false)
   const [notice,setNotice]=useState('')
   const [storageError,setStorageError]=useState('')
   const journal=state.demo?state.sample:state.personal
@@ -200,7 +202,7 @@ export function App() {
     if(next==='alfred')setChatId('')
     if(getRoute()!==next)window.location.hash=link(next)
   }
-  async function persist(edit:(latest:State)=>State|undefined,message?:string,signal?:AbortSignal) {
+  async function persist(edit:(latest:State)=>State|undefined,message?:string,signal?:AbortSignal,afterSave?:()=>void) {
     const update=()=>{
       if(signal?.aborted)return false
       const next=edit(loadState(localStorage))
@@ -209,6 +211,7 @@ export function App() {
       setState(next)
       setStorageError('')
       if(message)setNotice(message)
+      afterSave?.()
       return true
     }
     try {
@@ -249,6 +252,8 @@ export function App() {
   }
   function writeSession(demo:boolean,workout:DraftWorkout|null) {
     try {
+      if (workout && (demo ? loadState(localStorage).sample : loadState(localStorage).personal)
+        .workouts.some(item => item.id === workout.id)) return null
       const storedFile=loadSessions(localStorage)
       const stored=activeSession(storedFile,demo)
       const base=activeSession(sessionBase.current,demo)
@@ -273,7 +278,8 @@ export function App() {
     const draftDay = pickedDay ?? (demo ? demoDay : currentDay)
     setToday(currentDay)
     const stored = activeSession(loadSessions(localStorage), demo)
-    if (stored) {
+    if (stored && !(demo ? loadState(localStorage).sample : loadState(localStorage).personal)
+      .workouts.some(item => item.id === stored.id)) {
       if (exercise) {
         const sets = stored.sets
         const next = { id: uid(), exercise, reps: 0, weight: null }
@@ -290,32 +296,59 @@ export function App() {
       id: uid(),
       day: draftDay,
       name: exercise ? exercise : demo ? 'Torso' : planned?.name ?? '',
-      sets: exercises.map(name => ({ id: uid(), exercise: name, reps: 0, weight: demo ? 0 : null })),
+      sets: exercises.map(name => ({ id: uid(), exercise: name, reps: 0, weight: null })),
     }
     if (writeSession(demo, draft)) setModal({ kind: 'session' })
   }
-  async function finishSession(entry: DraftWorkout) {
+  function addExercise(exercise: string) {
+    const stored = activeSession(loadSessions(localStorage), state.demo)
+    if (stored && !journal.workouts.some(workout => workout.id === stored.id)) startOrResume({ exercise })
+    else setModal({ kind: 'start-with-exercise', exercise })
+  }
+
+  async function finishSession(id: string) {
+    if (finishing.current) return
+    if (!navigator.locks) {
+      setStorageError('This browser cannot safely finish a workout. Open Atlas on a supported browser.')
+      return
+    }
+    finishing.current = true
     const demo = state.demo
     const key = demo ? 'sample' : 'personal'
-    const saved = await persist(latest => {
-      const merged = writeSession(demo, entry)
-      if (!merged) return
-      const result = validateFinishedWorkout(merged)
-      if ('error' in result) {
-        setStorageError(result.error)
-        return
-      }
-
-      const journal = latest[key]
-      return {
-        ...latest,
-        [key]: { ...journal, workouts: saveEntry(journal.workouts, result.workout) },
-      }
-    }, 'Workout saved')
-    if (!saved) return
-
-    writeSession(demo, null)
-    go('workouts')
+    try {
+      // The journal ID is the receipt. Check it and the persisted draft under the journal lock.
+      const saved = await persist(latest => {
+        const journal = latest[key]
+        if (journal.workouts.some(item => item.id === id)) return latest
+        const file = loadSessions(localStorage)
+        const draft = activeSession(file, demo)
+        if (!draft || draft.id !== id) {
+          setStorageError('This workout is no longer open.')
+          return
+        }
+        setSessions(file)
+        const incomplete = incompleteSets(draft)
+        if (incomplete.length) {
+          setStorageError(`Complete or remove these sets before finishing: ${incomplete.join('; ')}.`)
+          return
+        }
+        const result = validateFinishedWorkout(draft)
+        if ('error' in result) {
+          setStorageError(result.error)
+          return
+        }
+        return {
+          ...latest,
+          [key]: { ...journal, workouts: [...journal.workouts, result.workout] },
+        }
+      }, 'Workout saved', undefined, () => {
+        const file = loadSessions(localStorage)
+        if (activeSession(file, demo)?.id === id) writeSessions(putSession(file, demo, null))
+      })
+      if (saved) go('workouts')
+    } finally {
+      finishing.current = false
+    }
   }
   async function editSavedWorkout(base: Workout, entry: Workout) {
     const key = state.demo ? 'sample' : 'personal'
@@ -398,9 +431,10 @@ export function App() {
   const openWorkout=(workout:Workout)=>setModal({kind:'workout-detail',workout})
   const workoutHistory = useMemo(() => [...journal.workouts].reverse().sort((a, b) => b.day.localeCompare(a.day)), [journal.workouts])
   const coverage = current === 'progress' ? getJointActionCoverage(workoutHistory, day) : undefined
-  const openSession=activeSession(sessions,state.demo)
+  const storedSession=activeSession(sessions,state.demo)
+  const openSession=journal.workouts.some(workout => workout.id === storedSession?.id) ? null : storedSession
   const nextPlan = current === '' && !state.demo ? nextPlannedWorkout(settings, day) : undefined
-  const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).filter(set => set.reps > 0 && set.weight !== null).length}:null
+  const sessionCard=openSession?{name:openSession.name,logged:loggedSets(openSession).length}:null
 
   function renderModal():{title:string;content:ReactNode}|undefined {
     if(!modal)return
@@ -414,9 +448,14 @@ export function App() {
       case 'delete-meal': return {title:'Delete meal?',content:<Confirm text={'Remove '+meal!.name+' from this day’s meals?'} cancel={()=>openMeal(meal!)} onConfirm={async ()=>{if(await saveJournal(latest=>({meals:removeEntry(latest.meals,meal!.id)}),'Meal deleted'))close()}}/>}
       case 'totals': return {title:'Nutrition Totals',content:<><p className="sheet-copy">{formatDate(day)}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(totals[key])}/>)}</div></>}
       case 'session': {
-        const draft=activeSession(sessions,state.demo)
+        const draft=openSession
         if(!draft)return
-        return {title:modal.resumed?'Resume workout':'Start workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} detailed={detailed} history={journal.workouts} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
+        return {title:modal.resumed?'Resume workout':'Start workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm key={draft.id} day={draft.day} demo={state.demo} detailed={detailed} history={journal.workouts} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onFinish={id=>{void finishSession(id)}}/></>}
+      }
+      case 'start-with-exercise': return {
+        title: `Start a workout with ${modal.exercise}?`,
+        content: <Confirm text="This creates a workout draft." confirmLabel="Start workout"
+          cancel={close} onConfirm={() => startOrResume({ exercise: modal.exercise })} />,
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
       case 'workout': {
@@ -455,7 +494,7 @@ export function App() {
           <div className="sheet-list">{workout!.sets.map(set => (
             <Row key={set.id} icon="workouts" label={set.exercise}
               description={detailed && set.rir !== undefined ? `${set.rir} reps left` : undefined}
-              end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title="Personal record">PR</abbr>}</>} />
+              end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}</>} />
           ))}</div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
           <button className="secondary danger" onClick={() => setModal({ kind: 'delete-workout', workout })}>Delete Workout</button>
@@ -532,7 +571,7 @@ export function App() {
         )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      <ExerciseLibrary active={current === 'library'} exercisePath={section} detailed={detailed} addToWorkout={exercise => startOrResume({ exercise })} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack} />
+      <ExerciseLibrary active={current === 'library'} exercisePath={section} detailed={detailed} addToWorkout={addExercise} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack} />
       {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack} libraryBack={libraryBack}/>}
       <NutritionLearn active={learning} id={entry} />
       <Training

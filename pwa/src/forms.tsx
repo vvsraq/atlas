@@ -1,10 +1,10 @@
-import { parseRir, personalRecords } from './workoutRecords'
+import { parseRir, personalRecords, prHint } from './workoutRecords'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
 import { suggestExercises } from './exercises/query'
 import { Icon } from './scene'
-import { sameDraft, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
+import { sameDraft, validDraftSet, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
@@ -47,7 +47,7 @@ export function MealForm({day,meal,onSave}:{day:string;meal?:Meal;onSave:(meal:M
   </form>
 }
 
-const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:0})
+const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:null})
 const amount=(value:string)=>{
   if(value.trim()==='')return 0
   const parsed=Number(value)
@@ -59,8 +59,8 @@ const weightValue=(value:string):number|null=>{
   return Number.isFinite(parsed)&&parsed>=0?parsed:null
 }
 const asDraft=(workout:DraftWorkout):DraftWorkout=>({id:workout.id,day:workout.day,name:workout.name,sets:workout.sets})
-export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,onDiscard}:{
-  day:string;workout?:DraftWorkout;demo:boolean;detailed:boolean;history:readonly Workout[];onSave:(workout:Workout)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
+export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,onDraft,onDiscard}:{
+  day:string;workout?:DraftWorkout;demo:boolean;detailed:boolean;history:readonly Workout[];onSave?:(workout:Workout)=>void;onFinish?:(id:string)=>void;onDraft?:(workout:DraftWorkout)=>DraftWorkout|null|undefined;onDiscard?:()=>void
 }) {
   const [focusedSet,setFocusedSet]=useState<string|null>(null)
   const [sets,setSets]=useState(()=>workout?.sets??[defaultSet(demo?'Lat pulldown':'')])
@@ -69,7 +69,6 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   const [epoch,setEpoch]=useState(0)
   const [id]=useState(()=>workout?.id??uid())
   const latest=useRef({name,sets})
-  const pendingFeedback = useRef(new Set<string>())
   const [savedSet, setSavedSet] = useState<string>()
   const [echo,setEcho]=useState<DraftWorkout>(()=>({id,day:workout?.day??day,name,sets}))
   if(onDraft && workout && !sameDraft(asDraft(workout),echo)){
@@ -79,7 +78,6 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
     setSets(next.sets)
     setEpoch(value=>value+1)
     setSavedSet(undefined)
-    pendingFeedback.current.clear()
     latest.current={name:next.name,sets:next.sets}
   }
   const publish=(nextName:string,nextSets:DraftSet[])=>{
@@ -93,12 +91,8 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   const changeSet=(setId:string,patch:Partial<DraftSet>)=>{
     if (savedSet === setId) setSavedSet(undefined)
     const current=latest.current
-    const saved = publish(current.name,current.sets.map(item=>item.id===setId?{...item,...patch}:item))
-    if (saved?.id === id && saved.sets.some(set => set.id === setId)) {
-      pendingFeedback.current.add(setId)
-    } else {
-      pendingFeedback.current.delete(setId)
-    }
+    return publish(current.name,current.sets.map(item=>item.id===setId
+      ? {...item,...patch, ...(onDraft && patch.done === undefined ? { done: false } : {})} : item))
   }
   const acknowledgeSet = (setId: string) => {
     setSavedSet(setId)
@@ -109,38 +103,35 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
   }
   const workoutDay = workout?.day ?? day
   const records = useMemo(
-    () => detailed ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
-    [detailed, id, workoutDay, sets, history],
+    () => detailed && !onDraft ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
+    [detailed, id, workoutDay, sets, history, onDraft],
   )
-  return <form className="workout-logger" onInvalid={event => {
+  return <form className="workout-logger" noValidate={Boolean(onFinish)} onInvalid={event => {
     const field = event.target as HTMLInputElement
     setError(field.validationMessage)
   }} onChange={() => { if (error) setError('') }} onSubmit={event=>{
     event.preventDefault()
+    if (onFinish) {
+      onFinish(id)
+      return
+    }
     const result = validateFinishedWorkout({ id, day: workout?.day ?? day, ...latest.current })
     if ('error' in result) {
       setError(result.error)
       return
     }
     setError('')
-    onSave(result.workout)
+    onSave?.(result.workout)
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
-    {onDraft && <p className="form-note">You can close Atlas and finish this workout later.</p>}
+    {onDraft && <p className="form-note">Tap Done to complete a set in this draft. Finish workout adds it to history.</p>}
     {sets.map((set,index)=>{
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
-      const ready = Boolean(set.exercise.trim() && set.reps > 0 && set.weight !== null)
+      const ready = validDraftSet(set)
       return <fieldset
         key={set.id+'-'+epoch}
         className={ready ? "workout-set set-ready" : "workout-set"}
-        onBlur={event => {
-          if (event.currentTarget.contains(event.relatedTarget)) return
-          if (!pendingFeedback.current.delete(set.id)) return
-          if (event.currentTarget.querySelector('input:invalid')) return
-          if (!latest.current.sets.find(item => item.id === set.id)?.exercise.trim()) return
-          acknowledgeSet(set.id)
-        }}
       >
       <legend className="visually-hidden">Set {index+1}</legend>
       {onDraft && <span className="visually-hidden" role="status">{savedSet === set.id ? 'Set saved' : ''}</span>}
@@ -176,9 +167,14 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
         <span className="set-index" aria-hidden="true">{index + 1}</span>
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>
         <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
-        <span className="set-index set-done">
-          {ready ? <><Icon name="check" size={20} /><span className="visually-hidden">Done</span></> : '—'}
-        </span>
+        {onDraft && (
+          <button type="button" className="text-button set-done" disabled={!ready || set.done} aria-label={set.done ? <Icon name="check" size={16} /> : 'Done'}
+            onClick={event => {
+              if (event.currentTarget.closest('fieldset')?.querySelector('input:invalid')) return
+              const saved = changeSet(set.id, { done: true })
+              if (saved?.sets.some(item => item.id === set.id && item.done)) acknowledgeSet(set.id)
+            }}>{set.done ? <Icon name="check" size={16} /> : 'Done'}</button>
+        )}
       </div>
       {detailed && <div className="logger-details">
         <label>Reps left (RIR)
@@ -186,17 +182,17 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onDraft,on
             defaultValue={parseRir(String(set.rir ?? ''))}
             onChange={event => changeSet(set.id, { rir: parseRir(event.target.value) })} />
         </label>
-        {records?.has(set.id) && <abbr className="pr-tag" title="Personal record">PR</abbr>}
+        <small className="form-note">Optional. Leave blank if unrecorded.</small>
+        {records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}
       </div>}
       {sets.length>1 && <button type="button" className="text-button" onClick={() => {
-        pendingFeedback.current.delete(set.id)
         if (savedSet === set.id) setSavedSet(undefined)
         publish(latest.current.name, latest.current.sets.filter(item => item.id !== set.id))
       }}>Remove set {index+1}</button>}
     </fieldset>})}
     <button type="button" className="secondary" onClick={()=>publish(latest.current.name,[...latest.current.sets,defaultSet()])}><Icon name="plus" size={17}/>Add set</button>
     {error&&<p className="error" role="alert">{error}</p>}
-    <button type="submit" className="primary">Finish workout</button>
+    <button type="submit" className="primary">{onFinish ? 'Finish workout' : 'Save workout changes'}</button>
     {onDiscard&&<button type="button" className="secondary danger" onClick={onDiscard}>Discard Workout</button>}
   </form>
 }
