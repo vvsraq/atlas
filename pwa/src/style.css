@@ -821,3 +821,13 @@ main h1[tabindex="-1"]:focus { outline:none; }
 .micro-fields summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .estimate { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
 .estimate small { color: var(--muted); font-size: 14px; }
+
+.nutrition-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nutrition-sheet-stack { display: grid; gap: 10px; }
+.nutrition-saved-row, .nutrition-library-row { border-top: 1px solid var(--line); padding-block: 8px; overflow-wrap: anywhere; }
+.nutrition-saved-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.nutrition-saved-row small, .copy-meals small { display: block; color: var(--muted); }
+.nutrition-library-row .nutrition-actions { margin-top: 6px; }
+.nutrition-sheet-stack h3, .recipe-item legend, .copy-meals li { overflow-wrap: anywhere; }
+.copy-meals { display: grid; gap: 8px; margin: 0; padding-inline-start: 24px; }
+.sheet input[type="date"] { display: block; min-width: 0; }

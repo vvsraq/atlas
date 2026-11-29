@@ -5,14 +5,16 @@ import { useMemo, useState } from 'react'
 import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 import { appName } from './brand'
+import { HydrationPanel } from './Hydration'
+import { waterLabel, type HydrationSummary } from './nutrition/hydration'
 import { DiaryMeals, EnergyPanel, MacroBars, MicroPanel } from './Diary'
 import type { MealSlot } from './nutrition/diary'
 import type { EffectiveTargets } from './nutrition/targets'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
-type HomeProps = Dashboard & {empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
+type HomeProps = Dashboard & {hydration:HydrationSummary; empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
 const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
-export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
+export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
   const sessionName=session?.name.trim()||'Workout'
   const sessionDetail=session?.logged?session.logged+' set'+(session.logged===1?'':'s')+' logged':'No sets logged yet'
   const first = empty && !session
@@ -85,14 +87,15 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
       <Row icon="steps" label={goals.steps?`Steps (${fmt(goals.steps)})`:'Steps'} end={complete(goals.steps>0 && (log.steps??0)>=goals.steps)} onClick={()=>action('steps')}/>
       <Row icon="nutrition" label={goals.calories?`Nutrition (${fmt(goals.calories)} kcal)`:'Nutrition'} end={complete(goals.calories>0 && totals.calories>=goals.calories)} onClick={()=>go('nutrition')}/>
       <Row icon="sleep" label={goals.sleep?`Sleep (${goals.sleep} hr)`:'Sleep'} end={complete(log.sleep!==undefined && (!goals.sleep || log.sleep>=goals.sleep))} onClick={()=>action('sleep')}/>
-      <Row icon="water" label={goals.water?`Hydration (${goals.water} gal)`:'Hydration'} end={complete(log.water!==undefined && (!goals.water || log.water>=goals.water))} onClick={()=>action('water')}/>
+      <Row icon="water" label="Hydration" end={hydration.hasEntries ? waterLabel(hydration.totalMl, hydration.unit) : '—'} onClick={()=>action('water')}/>
     </section>
   </div>
 }
 
-export function Nutrition({day,setDay,totals,goals,meals,targets,burned,go,openMeals,openMeal,openTotals,openScanner,openTargets,addToSlot}:Dashboard & {
+export function Nutrition({day,setDay,totals,goals,meals,targets,burned,go,openMeals,openMeal,openTotals,openScanner,openTargets,addToSlot,hydration,openWater,openHydrationSettings,openSavedFoods,openCopy}:Dashboard & {
   meals:Meal[]; targets:EffectiveTargets; burned?:number; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void; openScanner:()=>void
   openTargets:()=>void; addToSlot:(slot:MealSlot)=>void
+  hydration:HydrationSummary; openWater:()=>void; openHydrationSettings:()=>void; openSavedFoods:()=>void; openCopy:()=>void
 }) {
   return <div className="nutrition screen">
     <div className="screen-heading nutrition-heading">
@@ -111,7 +114,8 @@ export function Nutrition({day,setDay,totals,goals,meals,targets,burned,go,openM
     </button>
     <EnergyPanel totals={totals} targets={targets} burned={burned} openTargets={openTargets}/>
     <MacroBars totals={totals} targets={targets} open={openTotals}/>
-    <DiaryMeals meals={meals} openMeals={openMeals} openMeal={openMeal} add={addToSlot}/>
+    <HydrationPanel hydration={hydration} open={openWater} settings={openHydrationSettings}/>
+    <DiaryMeals meals={meals} openMeals={openMeals} openMeal={openMeal} add={addToSlot} openSavedFoods={openSavedFoods} openCopy={openCopy}/>
     <MicroPanel meals={meals} targets={targets} openTargets={openTargets}/>
   </div>
 }

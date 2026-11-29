@@ -118,7 +118,7 @@ export function Onboarding({ settings, finish, cancel }: {
   )
 }
 
-export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJournal, targets, targetsSet }: {
+export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJournal, targets, targetsSet, hydration }: {
   settings: InterfaceSettings
   save: (patch: Partial<InterfaceSettings>) => void
   redo: () => void
@@ -126,6 +126,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
   switchJournal: () => void
   targets: () => void
   targetsSet: boolean
+  hydration: () => void
 }) {
   return (
     <div className="screen settings-screen">
@@ -164,6 +165,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
       <section className="settings-group" aria-label="Body and targets">
         <h2>Body and targets</h2>
         <button className="settings-link" onClick={targets}>{targetsSet ? 'Measurements and targets' : 'Add measurements for estimated targets'} <Icon name="right" size={16} /></button>
+        <button className="settings-link" onClick={hydration}>Hydration settings <Icon name="right" size={16} /></button>
         <p className="form-note">Optional. Calorie, macro and nutrient targets are estimates from your own measurements, editable, and not medical advice. They stay on this device.</p>
       </section>
       <section className="settings-group" aria-label="Journal">

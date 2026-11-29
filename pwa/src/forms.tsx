@@ -31,7 +31,7 @@ const submit=(event:FormEvent<HTMLFormElement>) => {
   return new FormData(event.currentTarget)
 }
 const nutrientLabels={calories:'Calories (kcal)',protein:'Protein (g)',carbs:'Carbs (g)',fat:'Fats (g)'}
-export const goalLabels={...nutrientLabels,steps:'Steps',sleep:'Sleep (hours)',water:'Hydration (gal)'}
+export const goalLabels={...nutrientLabels,steps:'Steps',sleep:'Sleep (hours)'}
 export function MealForm({day,meal,slot,onSave}:{day:string;meal?:Meal;slot?:MealSlot;onSave:(meal:Meal)=>void}) {
   const [error,setError]=useState('')
   const [id]=useState(()=>meal?.id??uid())
@@ -309,10 +309,10 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
 }
 
 export function GoalForm({goals,demo,onSave}:{goals:Goals;demo:boolean;onSave:(goals:Goals)=>void}) {
-  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
+  const keys=(Object.keys(goalLabels) as (keyof typeof goalLabels)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
   return <form onSubmit={event=>{const form=submit(event);onSave({...goals,...Object.fromEntries(keys.map(key=>[key,numberValue(form,key)??0]))})}}>
     <p className="form-note">Leave a field blank to clear its goal.</p>
-    <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='water'?10:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>
+    <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>
     <button className="primary" type="submit">Save Goals</button>
   </form>
 }
@@ -325,8 +325,8 @@ export function ProfileForm({profile,onSave}:{profile:Profile;onSave:(profile:Pr
     <button className="primary" type="submit">Save Profile</button>
   </form>
 }
-export function LogForm({kind,value,onSave,onClear}:{kind:'steps'|'sleep'|'water';value?:number;onSave:(value:number)=>void;onClear:()=>void}) {
-  const max={steps:1000000,sleep:24,water:10}
+export function LogForm({kind,value,onSave,onClear}:{kind:'steps'|'sleep';value?:number;onSave:(value:number)=>void;onClear:()=>void}) {
+  const max={steps:1000000,sleep:24}
   return <form onSubmit={event=>{const form=submit(event);const amount=numberValue(form,'quantity');if(amount!==undefined)onSave(amount)}}>
     <label>{goalLabels[kind]}<input name="quantity" type="number" inputMode={kind==='steps'?'numeric':'decimal'} min="0" max={max[kind]} step={kind==='steps'?1:.01} defaultValue={value} required/></label>
     <button className="primary" type="submit">Save Entry</button>
