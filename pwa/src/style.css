@@ -99,6 +99,7 @@ main { min-width: 0; }
 .metric { text-align: left; min-height: 100px; padding: 10px; position: relative; }
 .metric-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .metric-text small { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 15px; }
+:is(.metric-text, .intake, .step-stat, .calorie-stats, .profile-stats) strong { white-space: nowrap; }
 .metric-text strong { font-size: 28px; font-weight: 700; line-height: 1.06; letter-spacing: -.025em; }
 .metric-text > span { font-size: 14px; color: var(--muted); }
 .metric .ring { position: absolute; inset: 9px 8px auto auto; }
@@ -160,11 +161,11 @@ main { min-width: 0; }
 .steps-hero strong,.calorie-hero .ring strong { font-size:36px; letter-spacing:-.025em; line-height:1.1; }
 .steps-hero .ring-content span,.calorie-hero .ring-content span { font-size:17px; color:var(--ink); margin-top:0; }
 .steps-hero .ring-content small,.calorie-hero .ring-content small { font-size:12.5px; color:var(--ink); margin-top:5px; }
-.step-stats { padding-inline:3px; }
-.step-stat { text-align:left; min-height:78px; padding:8px 7px; display:flex; flex-direction:column; justify-content:center; gap:3px; }
+.step-stats { display:flex; flex-wrap:wrap; padding-inline:3px; container-type:inline-size; }
+.step-stat { flex:1 1 0; min-width:min-content; text-align:left; min-height:78px; padding:8px 7px; display:flex; flex-direction:column; justify-content:center; gap:3px; }
 .step-stat span { display:flex; align-items:center; gap:5px; font-size: 15px; color:var(--ink); }
 .step-stat span svg { width:14px; height:14px; }
-.step-stat strong { font-size: 28px; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.step-stat strong { font-size: clamp(24px, 7.5cqi, 28px); letter-spacing: -.03em; }
 .chart-panel { padding:11px 11px 9px 13px; }
 .chart-title { display:flex; justify-content:space-between; align-items:center; min-height:16px; gap:4px; color:var(--ink); }
 .chart-title > span { color:var(--ink); font-size: 14px; font-weight:600; white-space:nowrap; }
@@ -187,9 +188,9 @@ main { min-width: 0; }
 .calorie-hero .ring-content span { font-size:13.5px; }
 .calorie-hero .ring-content small { margin-top:12px; }
 .calorie-stats { width:100%; gap:0; }
-.calorie-stats > div { display:flex; align-items:center; flex-direction:column; gap:3px; position:relative; text-align:center; min-width:0; overflow-wrap:anywhere; }
+.calorie-stats > div { display:flex; align-items:center; flex-direction:column; gap:3px; position:relative; text-align:center; min-width:0; overflow-wrap:anywhere; container-type:inline-size; }
 .calorie-stats > div + div::before { content:""; position:absolute; left:0; top:7px; bottom:0; border-left:1px solid var(--line); }
-.calorie-stats strong { font-size: 28px; }
+.calorie-stats strong { font-size: clamp(24px, 30cqi, 28px); }
 .calorie-stats strong small { display:block; font-size:14px; font-weight:400; }
 .calorie-stats > div > span { font-size: 15px; color:var(--muted); }
 .calorie-chart .chart { margin-top: 3px; }
@@ -211,9 +212,9 @@ main { min-width: 0; }
 .identity-name span { font-size: 14px; color:var(--muted); }
 .edit-profile { align-self:flex-start; margin-top:12px; display:flex; gap:5px; align-items:center; justify-content:center; white-space:nowrap; border:1px solid var(--border); background:var(--surface); border-radius:9px; padding:0 9px; min-height:26px; font-size: 13px; }
 .profile-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); min-height:84px; align-items:center; padding-block:8px; }
-.profile-stats > div { display:flex; flex-direction:column; gap:1px; text-align:center; align-items:center; position:relative; min-width:0; overflow-wrap:anywhere; }
+.profile-stats > div { container-type:inline-size; display:flex; flex-direction:column; gap:1px; text-align:center; align-items:center; position:relative; min-width:0; overflow-wrap:anywhere; }
 .profile-stats > div + div::before { content:""; position:absolute; width:1px; inset:5px auto 2px 0; background:var(--raised); }
-.profile-stats strong { font-size: 28px; }
+.profile-stats strong { font-size: clamp(24px, 29cqi, 28px); }
 .profile-stats span { font-size: 15px; color:var(--muted); }
 .profile-stats svg { color:var(--ink); margin-bottom:2px; }
 .goals { padding:6px 10px 5px 12px; }
@@ -319,7 +320,6 @@ main { min-width: 0; }
   .step-stat span svg { display: none; }
   .step-stats { padding-inline: 0; }
   .step-stat { padding-inline: 4px; }
-  .step-stat strong { font-size: 24px; }
   .composer { margin-inline: -5px; padding: 3px; gap: 4px; }
   .composer-input { padding: 1px; }
   .composer input { padding-inline: 2px; }

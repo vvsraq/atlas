@@ -153,34 +153,61 @@ const routes = {
 const statValues = '.metric-text strong, .intake strong, .step-stat strong, .calorie-stats strong, .profile-stats strong'
 
 for (const width of [390, 320]) {
-  test(`screens and stat cards fit at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 640 })
-    for (const [route, title] of Object.entries(routes)) {
-      await visit(page, route)
-      await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
-      const layout = await page.evaluate(selector => ({
-        viewport: document.documentElement.clientWidth,
-        pageWidth: document.documentElement.scrollWidth,
-        overflowing: [...document.querySelectorAll('.panel, .metric')]
-          .filter(node => node.scrollWidth > node.clientWidth + 1)
-          .map(node => node.className),
-        sizes: [...document.querySelectorAll(selector)].map(node => parseFloat(getComputedStyle(node).fontSize)),
-        splitStepValues: [...document.querySelectorAll('.step-stat strong')].filter(node => {
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          return range.getClientRects().length > 1
-        }).map(node => node.textContent),
-      }), statValues)
-      expect(layout.viewport, route).toBe(width)
-      expect(layout.pageWidth, route).toBeLessThanOrEqual(layout.viewport)
-      expect(layout.overflowing, route).toEqual([])
-      expect(layout.splitStepValues, route).toEqual([])
-      if (['', 'nutrition', 'steps', 'calories', 'profile'].includes(route)) {
-        expect(layout.sizes.length, route).toBeGreaterThan(0)
-        for (const size of layout.sizes) expect(size, route).toBeGreaterThanOrEqual(24)
+  for (const font of ['default', 'wide']) {
+    test(`screens and stat cards fit at ${width}px (${font} font)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 640 })
+      for (const [route, title] of Object.entries(routes)) {
+        await visit(page, route)
+        await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+        if (font === 'wide') {
+          await page.addStyleTag({ content: ':root,body,button,input{font-family:"DejaVu Sans",sans-serif !important}' })
+        }
+        const layout = await page.evaluate(selector => ({
+          viewport: document.documentElement.clientWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          overflowing: [...document.querySelectorAll('.panel, .metric')]
+            .filter(node => node.scrollWidth > node.clientWidth + 1)
+            .map(node => node.className),
+          sizes: [...document.querySelectorAll(selector)].map(node => parseFloat(getComputedStyle(node).fontSize)),
+          values: [...document.querySelectorAll(selector)].map(node => {
+            const card = node.closest('.metric, .intake, .step-stat, .calorie-stats > div, .profile-stats > div')
+            const bounds = card.getBoundingClientRect()
+            // Calories deliberately puts its unit on a separate line.
+            const range = document.createRange()
+            const number = node.firstChild
+            range.selectNodeContents(number)
+            const unit = node.querySelector('small')
+            const rects = [...range.getClientRects()]
+            if (unit) {
+              range.selectNodeContents(unit)
+              rects.push(...range.getClientRects())
+            }
+            return {
+              text: node.textContent,
+              wraps: rects.length > (unit ? 2 : 1),
+              overflows: node.scrollWidth > node.clientWidth || card.scrollWidth > card.clientWidth
+                || rects.some(rect => rect.left < bounds.left || rect.right > bounds.right),
+            }
+          }),
+          splitStepValues: [...document.querySelectorAll('.step-stat strong')].filter(node => {
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            return range.getClientRects().length > 1
+          }).map(node => node.textContent),
+        }), statValues)
+        expect(layout.viewport, route).toBe(width)
+        expect(layout.pageWidth, route).toBeLessThanOrEqual(layout.viewport)
+        expect(layout.overflowing, route).toEqual([])
+        expect(layout.splitStepValues, route).toEqual([])
+        expect(layout.values.filter(value => value.wraps).map(value => value.text), route).toEqual([])
+        expect(layout.values.filter(value => value.overflows).map(value => value.text), route).toEqual([])
+        if (['', 'nutrition', 'steps', 'calories', 'profile'].includes(route)) {
+          expect(layout.sizes.length, route).toBeGreaterThan(0)
+          for (const size of layout.sizes) expect(size, route).toBeGreaterThanOrEqual(24)
+        }
       }
-    }
-  })
+    })
+  }
 }
 
 test('Home and You use readable list labels and descriptions', async ({ page }) => {
