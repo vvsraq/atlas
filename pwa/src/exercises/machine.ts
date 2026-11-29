@@ -54,7 +54,7 @@ export const machineExercises = [
   },
   {
     name: 'Pec deck',
-    aliases: ['Pec decks', 'Pecdeck', 'Machine fly', 'Machine chest fly'],
+    aliases: ['Pec decks', 'Pecdeck', 'Machine fly', 'Machine chest fly', 'Pec deck fly'],
     primary: ['chest'],
     secondary: ['shoulders'],
     actions: ['shoulderHorizontalAdduction'],
@@ -122,7 +122,7 @@ export const machineExercises = [
   },
   {
     name: 'Machine row',
-    aliases: ['Machine rows', 'Machinerow', 'Plate-loaded row'],
+    aliases: ['Machine rows', 'Machinerow', 'Plate-loaded row', 'Chest-supported machine row'],
     primary: ['upperBack'],
     secondary: ['lats', 'biceps'],
     actions: ['scapularRetraction', 'elbowFlexion'],
@@ -292,7 +292,7 @@ export const machineExercises = [
   },
   {
     name: 'Standing leg curl',
-    aliases: ['Standing leg curls', 'Standinglegcurl'],
+    aliases: ['Standing leg curls', 'Standinglegcurl', 'Standing single-leg curl'],
     primary: ['hamstrings'],
     secondary: [],
     actions: ['kneeFlexion'],
@@ -343,7 +343,7 @@ export const machineExercises = [
   },
   {
     name: 'Hip abduction',
-    aliases: ['Hip abductions', 'Hipabduction', 'Hip abductor machine'],
+    aliases: ['Hip abductions', 'Hipabduction', 'Hip abductor machine', 'Machine hip abduction'],
     primary: ['abductors'],
     secondary: ['glutes'],
     actions: ['hipAbduction'],
@@ -360,7 +360,7 @@ export const machineExercises = [
   },
   {
     name: 'Hip adduction',
-    aliases: ['Hip adductions', 'Hipadduction', 'Hip adductor machine'],
+    aliases: ['Hip adductions', 'Hipadduction', 'Hip adductor machine', 'Machine hip adduction'],
     primary: ['adductors'],
     secondary: [],
     actions: ['hipAdduction'],
@@ -377,7 +377,7 @@ export const machineExercises = [
   },
   {
     name: 'Back extension',
-    aliases: ['Back extensions', 'Hyperextension', 'Hyperextensions'],
+    aliases: ['Back extensions', 'Hyperextension', 'Hyperextensions', 'Hip-focused back extension'],
     primary: ['glutes'],
     secondary: ['hamstrings', 'lowerBack'],
     actions: ['hipExtension', 'trunkExtension'],
@@ -510,5 +510,47 @@ export const machineExercises = [
       'Turning the hips on the seat.',
       'Yanking the stack with the arms.',
     ],
+  },
+  {
+    name: 'Captain’s chair knee raise',
+    aliases: ['Captain chair knee raise', 'Captain\'s chair knee raise'],
+    primary: ['core'],
+    secondary: [],
+    actions: ['hipFlexion', 'trunkFlexion'],
+    equipment: 'machine',
+    cues: [
+      'Rest your forearms on the pads and lift your feet off the steps.',
+      'Raise your bent knees and gently tip the pelvis up.',
+      'Lower until your legs hang steadily again.',
+    ],
+    mistakes: ['Pushing off the steps to start each rep.', 'Swinging the legs between reps.'],
+  },
+  {
+    name: 'Reverse pec deck',
+    aliases: ['Reverse pec decks'],
+    primary: ['shoulders'],
+    secondary: ['upperBack', 'traps'],
+    actions: ['shoulderHorizontalAbduction', 'scapularRetraction'],
+    equipment: 'machine',
+    cues: [
+      'Adjust the seat so the handles line up near shoulder height.',
+      'Sweep your upper arms apart with slightly bent elbows.',
+      'Return the handles slowly while keeping your chest on the pad.',
+    ],
+    mistakes: ['Shrugging as your arms open.', 'Jerking your chest away from the pad.'],
+  },
+  {
+    name: 'Single-leg extension',
+    aliases: ['Single-leg extensions'],
+    primary: ['quads'],
+    secondary: [],
+    actions: ['kneeExtension'],
+    equipment: 'machine',
+    cues: [
+      'Line up the working knee with the machine pivot and set the pad above the ankle.',
+      'Straighten that knee without lifting your hips.',
+      'Lower the pad under control.',
+    ],
+    mistakes: ['Swinging the pad up.', 'Shifting your hips to one side.'],
   },
 ] as const satisfies readonly Exercise[]

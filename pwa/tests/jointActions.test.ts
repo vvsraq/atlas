@@ -68,8 +68,8 @@ test('generic presses and rows use elbow tags, with specific shoulder actions fo
   assert.deepEqual(exercises.get('elbowFlexion'), [
     'Dumbbell row', 'Barbell row', 'Elbows-tucked row', 'Elbows-out row', 'Seated cable row',
   ])
-  assert.deepEqual(exercises.get('shoulderAbduction'), ['Shoulder press (elbows out)'])
-  assert.deepEqual(exercises.get('shoulderExtension'), ['Elbows-tucked row'])
+  assert.deepEqual(exercises.get('shoulderAbduction'), ['Dumbbell shoulder press', 'Shoulder press (elbows out)'])
+  assert.deepEqual(exercises.get('shoulderExtension'), ['Dumbbell row', 'Elbows-tucked row'])
   assert.deepEqual(exercises.get('shoulderHorizontalAbduction'), ['Elbows-out row'])
   assert.deepEqual(exercises.get('scapularRetraction'), ['Seated cable row'])
   assert.deepEqual(exercises.get('hipExtension'), ['Squat', 'RDL'])

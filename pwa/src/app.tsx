@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alfred } from './alfred'
+import { Anatomy } from './Anatomy'
+import { actionHref, anatomyReturnHref } from './anatomy/reference'
+import { muscleLabels, type Muscle } from './exercises/types'
 import { ExerciseLibrary } from './ExerciseLibrary'
 import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
 import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
@@ -15,10 +18,12 @@ import { activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mer
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [{route:'',label:'Home',icon:'home'},{route:'workouts',label:'Workouts',icon:'workouts'},{route:'nutrition',label:'Nutrition',icon:'nutrition'},{route:'progress',label:'Progress',icon:'progress'},{route:'alfred',label:'Alfred',icon:'alfred'}] as const
-const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library'])
+const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy'])
 const getRoute=()=>{
-  const hash=window.location.hash.replace(/^#\/?/,'').split(/[/?]/)[0]
-  return hash==='home'?'':hash
+  const hash=window.location.hash.replace(/^#\/?/,'')
+  const screen=hash.split(/[/?]/)[0]
+  if(screen==='library'||screen==='anatomy')return hash
+  return screen==='home'?'':screen
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
@@ -44,9 +49,25 @@ export function App() {
   const meals=journal.meals.filter(meal=>meal.day===day)
   const totals=mealTotals(meals)
   const log=journal.days[day]??{}
-  const current=known.has(route)?route:'missing'
+  const [path, search] = route.split('?')
+  const params = new URLSearchParams(search)
+  const [screen, section = '', entry = '', ...remainder] = path.split('/')
+  const extraPath = remainder.some(Boolean) || (screen === 'library' && Boolean(entry))
+  const current = known.has(screen) && !extraPath ? screen : 'missing'
+  const groupParam = params.get('group') ?? ''
+  const anatomyGroup = Object.hasOwn(muscleLabels, groupParam) ? groupParam as Muscle : ''
+  const mainRef = useRef<HTMLElement>(null)
+  const previousRoute = useRef(route)
+  useEffect(() => {
+    const from = previousRoute.current
+    previousRoute.current = route
+    if (from !== route && ['anatomy', 'library', 'workouts'].includes(current)) {
+      mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
+    }
+  }, [current, route])
+
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
-  const active=current==='steps'||current==='calories'?'':current==='library'?'workouts':current
+  const active=current==='steps'||current==='calories'?'':(current==='library'||current==='anatomy')?'workouts':current
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
     setModal({kind})
@@ -338,7 +359,15 @@ export function App() {
       case 'joint-action': {
         const movement = modal.movement!
         const sets = coverage?.movements.find(([action]) => action === movement)?.[1] ?? []
-        return { title: jointActionLabels[movement], content: <JointActionSets sets={sets} /> }
+        return {
+          title: jointActionLabels[movement],
+          content: (
+            <>
+              <a className="text-button" href={actionHref(movement)}>View in Anatomy</a>
+              <JointActionSets sets={sets} />
+            </>
+          ),
+        }
       }
       case 'workout-detail': return {title:workout!.name,content:<><p className="sheet-copy">{formatDate(workout!.day)}</p><div className="sheet-list">{workout!.sets.map(set=><Row key={set.id} icon="workouts" label={set.exercise} end={`${set.reps} reps · ${fmt(set.weight)} lb`}/>)}</div><button className="primary" onClick={()=>setModal({kind:'workout',workout})}>Edit Workout</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-workout',workout})}>Delete Workout</button></>}
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
@@ -368,16 +397,19 @@ export function App() {
       <button aria-label="Notifications" className="icon-button" onClick={()=>action('notifications')}><Icon name="bell" size={21}/></button>
       <a aria-label="Profile and settings" className="icon-button" href={link('profile')}><Icon name="settings" size={21}/></a>
     </div></header>
-    <main>
+    <main ref={mainRef}>
       {current==='' && <Home {...dashboard} name={person.name} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
-      {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1>Workouts</h1></div>
+      {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Workouts</h1></div>
         <section className="panel training"><div className="training-link"><span>{sessionCard?'In progress':state.demo?'Today’s Training':'Training'}</span><strong>{sessionCard?sessionCard.name.trim()||'Workout':state.demo?'Torso':'Start a Workout'}</strong><small>{sessionCard?sessionCard.logged?sessionCard.logged+' set'+(sessionCard.logged===1?'':'s')+' logged':'No sets logged yet':state.demo?'Back • Shoulders • Chest':'Record exercises and sets'}</small></div><button className={sessionCard?'start resume':'start'} onClick={()=>action('workout')}><Icon name="play" size={15}/>{sessionCard?'Resume Workout':'Start Workout'}</button></section>
-        <section className="panel list"><Row icon="workouts" label="Exercise Library" arrow onClick={()=>go('library')}/></section>
+        <section className="panel list">
+          <Row icon="workouts" label="Exercise Library" arrow href="#/library"/>
+          <Row icon="activity" label="Anatomy" arrow href="#/anatomy"/>
+        </section>
         <section className="panel list"><SectionTitle title="Workout History"/>{workoutHistory.length?workoutHistory.map(workout=><Row key={workout.id} icon="workouts" label={workout.name} description={formatDate(workout.day)} end={workout.sets.length+' set'+(workout.sets.length===1?'':'s')} arrow onClick={()=>openWorkout(workout)}/>):<p className="empty">Your saved workouts will appear here.</p>}</section>
       </div>}
       {current==='progress' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1>Progress</h1></div>
@@ -396,7 +428,8 @@ export function App() {
         )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      {current==='library' && <ExerciseLibrary onBack={()=>go('workouts')}/>}
+      {current==='library' && <ExerciseLibrary exercisePath={section} anatomyBack={anatomyReturnHref(params.get('from'))}/>}
+      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup}/>}
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>

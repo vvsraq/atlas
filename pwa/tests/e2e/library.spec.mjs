@@ -6,7 +6,7 @@ const dialog = page => page.getByRole('dialog')
 
 test('search, filters, and a detail open from Workouts', async ({ page }) => {
   await page.goto('./#/workouts')
-  await button(page, 'Exercise Library').click()
+  await page.getByRole('link', { name: 'Exercise Library', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Exercise filters' })).toBeVisible()
 
@@ -14,9 +14,9 @@ test('search, filters, and a detail open from Workouts', async ({ page }) => {
   await page.getByLabel('Muscle').selectOption('shoulders')
   await page.getByLabel('Equipment').selectOption('cable')
   await page.getByLabel('Joint action').selectOption('shoulderExternalRotation')
-  const face = page.getByRole('button', { name: /^Face pull\b/ })
+  const face = page.getByRole('link', { name: /^Face pull\b/ })
   await expect(face).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Band face pull\b/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /^Band face pull\b/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Exercise results' })).toContainText('1 exercise')
 
   await face.click()
@@ -26,9 +26,9 @@ test('search, filters, and a detail open from Workouts', async ({ page }) => {
   await expect(page.getByRole('article', { name: 'Face pull' })).toContainText('Cable cues follow')
   await expect(page.getByText('Shoulder external rotation')).toBeVisible()
 
-  await button(page, 'Back to library').click()
+  await page.getByRole('link', { name: 'Back to library', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
-  await button(page, 'Back to Workouts').click()
+  await page.getByRole('link', { name: 'Back to Workouts', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
 })
 
@@ -64,7 +64,7 @@ test('the library fits a 320px-wide phone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Exercise Library', exact: true })).toBeVisible()
   const listOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(listOverflow).toBeLessThanOrEqual(1)
-  await page.getByRole('button', { name: /^Bench press\b/ }).click()
+  await page.getByRole('link', { name: /^Bench press\b/ }).click()
   await expect(page.getByRole('heading', { name: 'Bench press', exact: true })).toBeVisible()
   const detailOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(detailOverflow).toBeLessThanOrEqual(1)

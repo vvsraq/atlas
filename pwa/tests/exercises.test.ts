@@ -23,7 +23,6 @@ function workout(day: string, exercise: string): Workout {
 }
 
 test('library names and aliases are unique, including hyphen and spacing variants', () => {
-  assert.ok(exerciseCatalog.length >= 150 && exerciseCatalog.length <= 200, String(exerciseCatalog.length))
   const owners = new Map<string, string>()
   for (const exercise of exerciseCatalog) {
     for (const label of [exercise.name, ...exercise.aliases]) {
@@ -95,4 +94,157 @@ test('a library name and its one-word alias count in joint action coverage', () 
   assert.equal(alias.untagged, 0)
   assert.deepEqual(named.movements.map(([action]) => action), actions)
   assert.deepEqual(alias.movements.map(([action]) => action), actions)
+})
+
+test('equipment names in aliases agree with the exercise equipment', () => {
+  const equipmentTerms = {
+    barbell: /\b(barbell|ez bar|straight bar|hex bar|trap bar)\b/,
+    dumbbell: /\b(dumbbell|dumbbells|db)\b|^dbinclinepress$/,
+    cable: /\bcable\b|^cable/,
+    machine: /\b(machine|smith|plate loaded)\b/,
+    bodyweight: /\b(bodyweight|body weight)\b/,
+    kettlebell: /\b(kettlebell|kb)\b|^kettlebell/,
+    band: /\b(resistance band|band|banded)\b|^band/,
+  }
+
+  for (const exercise of exerciseCatalog) {
+    for (const alias of exercise.aliases) {
+      for (const [equipment, pattern] of Object.entries(equipmentTerms)) {
+        if (pattern.test(exerciseKey(alias))) assert.equal(exercise.equipment, equipment, alias)
+      }
+    }
+  }
+})
+
+test('audited variant names resolve to their matching equipment', () => {
+  const variants = {
+    'Dumbbell bench press': 'dumbbell',
+    'Dumbbell shoulder press': 'dumbbell',
+    'Dumbbell row': 'dumbbell',
+    'Dumbbell Romanian deadlift': 'dumbbell',
+    'Cable row': 'cable',
+    'Seated row': 'cable',
+    'Cable lateral raise': 'cable',
+    'Barbell curl': 'barbell',
+    'Front squat': 'barbell',
+    'Goblet squat': 'kettlebell',
+    'Glute bridge': 'bodyweight',
+  }
+  for (const [name, equipment] of Object.entries(variants)) {
+    assert.equal(exerciseByName(name)?.equipment, equipment, name)
+  }
+  assert.equal(exerciseByName('Dumbbell bench press')?.name, 'Dumbbell bench press')
+  assert.ok(!exerciseByName('Bench press')?.aliases.includes('Dumbbell bench press'))
+})
+
+test('saved dumbbell bench press sets still count in Coverage', () => {
+  const day = '2026-01-07'
+  const { movements, untagged } = getJointActionCoverage([workout(day, 'Dumbbell bench press')], day)
+  assert.equal(untagged, 0)
+  assert.deepEqual(movements.map(([action, sets]) => [action, sets[0].set.exercise]), [
+    ['elbowExtension', 'Dumbbell bench press'],
+    ['shoulderHorizontalAdduction', 'Dumbbell bench press'],
+  ])
+})
+
+
+test('legacy journal exercise names still resolve and count for the corrected catalog entry', () => {
+  const day = '2026-01-07'
+  const legacy = [
+    ['Dumbbell bench press', 'Dumbbell bench press', 'dumbbell'],
+    ['Dumbbell shoulder press', 'Elbows-out shoulder press', 'dumbbell'],
+    ['Dumbbell row', 'Elbows-tucked row', 'dumbbell'],
+    ['Dumbbell Romanian deadlift', 'Dumbbell Romanian deadlift', 'dumbbell'],
+    ['Cable row', 'Seated cable row', 'cable'],
+    ['Seated row', 'Seated cable row', 'cable'],
+    ['Cable lateral raise', 'Cable lateral raise', 'cable'],
+    ['Barbell curl', 'Barbell curl', 'barbell'],
+    ['Front squat', 'Front squat', 'barbell'],
+    ['Goblet squat', 'Kettlebell goblet squat', 'kettlebell'],
+    ['Glute bridge', 'Glute bridge', 'bodyweight'],
+  ]
+  for (const [savedName, canonical, equipment] of legacy) {
+    const exercise = exerciseByName(savedName)
+    assert.equal(exercise?.name, canonical, savedName)
+    assert.equal(exercise.equipment, equipment, savedName)
+    const coverage = getJointActionCoverage([workout(day, savedName)], day)
+    assert.equal(coverage.untagged, 0, savedName)
+    assert.deepEqual(coverage.movements.map(([action]) => action).sort(), [...exercise.actions].sort(), savedName)
+    assert.ok(coverage.movements.every(([, sets]) => sets[0].set.exercise === savedName), savedName)
+  }
+})
+
+
+test('ported alternate labels retain the existing entry and its Coverage actions', () => {
+  const day = '2026-01-07'
+  const equivalents = [
+    ['Ab wheel rollout', 'Ab wheel'],
+    ['Band triceps pushdown', 'Band pushdown'],
+    ['Banded clamshell', 'Clamshell'],
+    ['Bayesian cable curl', 'Bayesian curl'],
+    ['Cable face pull', 'Face pull'],
+    ['Chest-supported dumbbell row', 'Chest-supported row'],
+    ['Chest-supported machine row', 'Machine row'],
+    ['Dumbbell lateral lunge', 'Lateral lunge'],
+    ['Dumbbell preacher curl', 'Preacher curl'],
+    ['Dumbbell reverse fly', 'Rear delt fly'],
+    ['Dumbbell step-up', 'Step-up'],
+    ['Dumbbell triceps kickback', 'Kickback'],
+    ['Dumbbell wrist curl', 'Wrist curl'],
+    ['Hip-focused back extension', 'Back extension'],
+    ['Incline barbell bench press', 'Incline bench press'],
+    ['Incline dumbbell press', 'Dumbbell incline press'],
+    ['Lying EZ-bar triceps extension', 'Skull crusher'],
+    ['Machine hip abduction', 'Hip abduction'],
+    ['Machine hip adduction', 'Hip adduction'],
+    ['Overhead cable triceps extension', 'Cable overhead triceps extension'],
+    ['Overhead dumbbell triceps extension', 'Overhead triceps extension'],
+    ['Pec deck fly', 'Pec deck'],
+    ['Resistance band chest press', 'Band press'],
+    ['Resistance band curl', 'Band curl'],
+    ['Resistance band good morning', 'Band good morning'],
+    ['Resistance band row', 'Band row'],
+    ['Reverse dumbbell wrist curl', 'Reverse wrist curl'],
+    ['Rope triceps pushdown', 'Rope pushdown'],
+    ['Seated dumbbell shoulder press', 'Elbows-out shoulder press'],
+    ['Standing cable hip abduction', 'Cable hip abduction'],
+    ['Standing cable hip adduction', 'Cable hip adduction'],
+    ['Standing landmine press', 'Landmine press'],
+    ['Standing single-leg curl', 'Standing leg curl'],
+    ['Straight-arm cable pulldown', 'Straight-arm pulldown'],
+    ['Wall tibialis raise', 'Tibialis raise'],
+  ]
+  for (const [alias, name] of equivalents) {
+    assert.equal(exerciseByName(alias)?.name, name, alias)
+    const coverage = getJointActionCoverage([workout(day, alias)], day)
+    assert.equal(coverage.untagged, 0, alias)
+    assert.deepEqual(coverage.movements.map(([action]) => action).sort(), [...exerciseByName(name)!.actions].sort(), alias)
+  }
+})
+
+
+test('distinct exercises from the port remain separate catalog entries', () => {
+  const names = [
+    'Band leg extension', 'Band-assisted pull-up', 'Prone band leg curl',
+    'Resistance band Pallof press', 'Resistance band fly', 'Resistance band lateral raise',
+    'Resistance band overhead press', 'Barbell reverse wrist curl', 'Barbell wrist curl',
+    'Half-kneeling landmine press', 'Plate front raise', 'T-bar row',
+    'Cable lift', 'Cable reverse curl', 'Cable shrug',
+    'Close-grip lat pulldown', 'Rope hammer curl', 'Single-arm cable chest press',
+    'Single-arm cable pushdown', 'Underhand lat pulldown', 'Wide-grip lat pulldown',
+    'Captain’s chair knee raise', 'Reverse pec deck', 'Single-leg extension',
+    'Suitcase march', 'Decline dumbbell press', 'Dumbbell calf raise',
+    'Dumbbell deadlift', 'Dumbbell floor press', 'Dumbbell glute bridge',
+    'Dumbbell hip thrust', 'Dumbbell reverse lunge', 'Dumbbell split squat',
+    'Dumbbell squat', 'Chest-supported rear-delt row', 'Kickstand Romanian deadlift',
+    'Neutral-grip dumbbell shoulder press', 'Seated medicine ball rotation', 'Side-lying lateral raise',
+    'Supine dumbbell punch', 'Bent-knee side plank', 'Decline push-up',
+    'Heel tap dead bug', 'High plank', 'Hollow body hold',
+    'Incline push-up', 'Knee push-up', 'Lying bent-knee raise',
+    'Plank shoulder tap', 'Scapular pull-up', 'Side-lying hip abduction',
+    'Side-lying hip adduction', 'Single-leg calf raise', 'Split squat',
+    'Stability ball crunch', 'Stability ball leg curl', 'Stability ball rollout',
+    'Suspension row', 'Wall sit to stand',
+  ]
+  for (const name of names) assert.equal(exerciseByName(name)?.name, name)
 })
