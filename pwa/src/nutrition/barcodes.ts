@@ -1,4 +1,5 @@
 import { nutrients, type Totals } from '../data.ts'
+import { fromGrams, microDefs, scaleMicros, type Micros } from './micronutrients.ts'
 
 export const foodFactsOrigin = 'https://world.openfoodfacts.org'
 const productFields = 'product_name,product_name_en,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,nutriments'
@@ -7,6 +8,8 @@ export type BarcodeProduct = {
   name: string
   serving: string
   nutrients: Partial<Totals>
+  // Vitamins and minerals Open Food Facts lists for the same basis. Absent means not listed.
+  micros?: Micros
 }
 
 export function normalizeBarcode(input: string) {
@@ -60,6 +63,17 @@ function readNutrients(data: Record<string, unknown>, basis: 'serving' | '100g')
   return values
 }
 
+function readMicros(data: Record<string, unknown>, basis: 'serving' | '100g'): Micros {
+  const values: Micros = {}
+  for (const { key, off } of microDefs) {
+    const grams = amount(data[off + '_' + basis])
+    if (grams !== undefined) values[key] = fromGrams(key, grams)
+  }
+  return values
+}
+const withMicros = (base: Omit<BarcodeProduct, 'micros'>, micros: Micros): BarcodeProduct =>
+  Object.keys(micros).length ? { ...base, micros: scaleMicros(micros, 1) } : base
+
 export function parseBarcodeProduct(product: unknown): BarcodeProduct {
   const item = record(product)
   const name = (text(item.product_name_en) || text(item.product_name) || 'Unnamed product').slice(0, 100)
@@ -74,16 +88,19 @@ export function parseBarcodeProduct(product: unknown): BarcodeProduct {
   const canScale = measure && measure.unit === unit
   const basis = label || (measure ? measure.quantity + ' ' + measure.unit : 'Size not provided')
 
+  const microsServing = readMicros(facts, 'serving')
+  const microsHundred = readMicros(facts, '100g')
+
   if (canScale) {
-    return {
+    return withMicros({
       name,
       serving: basis,
       nutrients: { ...multiply(perHundred, measure.quantity / 100), ...perServing },
-    }
+    }, { ...scaleMicros(microsHundred, measure.quantity / 100), ...microsServing })
   }
-  if ((label || measure) && Object.keys(perServing).length) return { name, serving: basis, nutrients: perServing }
-  if (Object.keys(perHundred).length) return { name, serving: '100 ' + unit, nutrients: perHundred }
-  return { name, serving: basis, nutrients: perServing }
+  if ((label || measure) && Object.keys(perServing).length) return withMicros({ name, serving: basis, nutrients: perServing }, microsServing)
+  if (Object.keys(perHundred).length) return withMicros({ name, serving: '100 ' + unit, nutrients: perHundred }, microsHundred)
+  return withMicros({ name, serving: basis, nutrients: perServing }, microsServing)
 }
 
 function multiply(values: Partial<Totals>, servings: number, round = (value: number) => value) {

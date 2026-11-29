@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatNumber, nutrients, type Totals } from './data'
+import { mealSlots, slotForTime, slotLabels, type MealSlot } from './nutrition/diary'
+import { microKeys, scaleMicros, type Micros } from './nutrition/micronutrients'
 import { makeFrameDecoder } from './nutrition/barcodeCamera'
 import { findBarcodeProduct, foodFactsOrigin, normalizeBarcode, scaleNutrients, type BarcodeProduct } from './nutrition/barcodes'
 import { Icon } from './scene'
@@ -115,7 +117,7 @@ function CameraPreview({ detected, stopped }: { detected: (code: string) => void
 
 export function BarcodeScanner({ demo, onAdd, onManualMeal }: {
   demo: boolean
-  onAdd: (name: string, values: Partial<Totals>, signal: AbortSignal) => Promise<boolean>
+  onAdd: (name: string, values: Partial<Totals>, signal: AbortSignal, extra: { slot: MealSlot; micros?: Micros }) => Promise<boolean>
   onManualMeal: () => void
 }) {
   const [camera, setCamera] = useState(() => !isOffline())
@@ -126,6 +128,7 @@ export function BarcodeScanner({ demo, onAdd, onManualMeal }: {
   const [product, setProduct] = useState<BarcodeProduct>()
   const [servings, setServings] = useState('1')
   const [saving, setSaving] = useState(false)
+  const [slot, setSlot] = useState<MealSlot>(() => slotForTime())
   const barcodeInput = useRef<HTMLInputElement>(null)
   const lookupRequest = useRef<AbortController>(null)
   const saveRequest = useRef<AbortController>(null)
@@ -194,12 +197,14 @@ export function BarcodeScanner({ demo, onAdd, onManualMeal }: {
   const quantity = Number(servings)
   const validQuantity = Number.isFinite(quantity) && quantity >= 0.01 && quantity <= 100
   const values = product && scaleNutrients(product.nutrients, validQuantity ? quantity : 1)
+  const micros = product?.micros && scaleMicros(product.micros, validQuantity ? quantity : 1)
+  const microCount = micros ? microKeys.filter(key => micros[key] !== undefined).length : 0
   const add = async () => {
     if (!product || !values || !validQuantity || saveRequest.current) return
     const request = new AbortController()
     saveRequest.current = request
     setSaving(true)
-    const saved = await onAdd(product.name, values, request.signal)
+    const saved = await onAdd(product.name, values, request.signal, { slot, micros: microCount ? micros : undefined })
     if (!request.signal.aborted && !saved) {
       saveRequest.current = null
       setSaving(false)
@@ -243,6 +248,11 @@ export function BarcodeScanner({ demo, onAdd, onManualMeal }: {
             <input type="number" inputMode="decimal" min="0.01" max="100" step="any" required
               value={servings} onChange={event => setServings(event.target.value)} disabled={saving} />
           </label>
+          <label>Meal group
+            <select value={slot} onChange={event => setSlot(event.target.value as MealSlot)} disabled={saving}>
+              {mealSlots.map(item => <option key={item} value={item}>{slotLabels[item]}</option>)}
+            </select>
+          </label>
           <dl className="barcode-facts">
             {nutrients.map(key => {
               const value = values?.[key]
@@ -251,6 +261,9 @@ export function BarcodeScanner({ demo, onAdd, onManualMeal }: {
               </div>
             })}
           </dl>
+          <p className="form-note">{microCount
+            ? `${microCount} vitamin and mineral values listed. Anything not listed stays marked as no data.`
+            : 'No vitamin or mineral data listed for this product.'}</p>
           <button type="submit" className="primary" disabled={saving || !validQuantity}>Add to today’s log</button>
           <button type="button" className="secondary" disabled={saving} onClick={() => setProduct(undefined)}>Look up another barcode</button>
         </form>

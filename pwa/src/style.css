@@ -787,3 +787,37 @@ main h1[tabindex="-1"]:focus { outline:none; }
 .settings-group select:focus {
   border-color: var(--ink);
 }
+
+/* 2.5 daily diary */
+.sheet select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 17px; }
+.energy, .macro-bars, .micro-panel { padding: 8px 12px 12px; }
+.energy .section-title, .macro-bars .section-title, .micro-panel .section-title { padding-inline: 0; }
+.energy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 4px 0 10px; }
+.energy-grid > div { min-width: 0; }
+.energy-grid dt { color: var(--muted); font-size: 14px; }
+.energy-grid dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.energy-grid small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.energy .form-note, .micro-panel .form-note { margin: 8px 0 2px; }
+.energy .text-button, .micro-panel .text-button { margin-top: 4px; min-height: 44px; }
+.bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+.bar[data-empty] { background: transparent; border: 1px dashed var(--border); }
+.bar-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.bar-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.bar-line strong { font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.bar-line span { font-size: 15px; color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; flex: 0 1 auto; overflow-wrap: anywhere; }
+.no-data .bar-line span { font-style: italic; }
+.partial { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.diary { padding-inline: 8px; }
+.diary-group { margin-top: 10px; }
+.diary-head { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.diary-head h3 { font-size: 16px; flex: 1 1 auto; min-width: 0; }
+.diary-head > span { font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.diary-head .text-button { gap: 3px; flex-shrink: 0; }
+.diary-empty { color: var(--muted); font-size: 15px; margin: 8px 2px; }
+.micro-group { margin-top: 12px; }
+.micro-group h3, .micro-fields h3, .sheet h3 { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 6px; }
+.micro-fields { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.micro-fields summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.estimate { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
+.estimate small { color: var(--muted); font-size: 14px; }

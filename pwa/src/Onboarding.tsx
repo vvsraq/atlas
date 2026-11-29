@@ -118,12 +118,14 @@ export function Onboarding({ settings, finish, cancel }: {
   )
 }
 
-export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJournal }: {
+export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJournal, targets, targetsSet }: {
   settings: InterfaceSettings
   save: (patch: Partial<InterfaceSettings>) => void
   redo: () => void
   backup: () => void
   switchJournal: () => void
+  targets: () => void
+  targetsSet: boolean
 }) {
   return (
     <div className="screen settings-screen">
@@ -158,6 +160,11 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
         <a className="settings-link" href="#/training">Workouts → Training <Icon name="right" size={16} /></a>
         <a className="settings-link" href="#/anatomy">Workouts → Anatomy <Icon name="right" size={16} /></a>
         <p className="form-note">Nutrition and Progress are also at the top of every screen.</p>
+      </section>
+      <section className="settings-group" aria-label="Body and targets">
+        <h2>Body and targets</h2>
+        <button className="settings-link" onClick={targets}>{targetsSet ? 'Measurements and targets' : 'Add measurements for estimated targets'} <Icon name="right" size={16} /></button>
+        <p className="form-note">Optional. Calorie, macro and nutrient targets are estimates from your own measurements, editable, and not medical advice. They stay on this device.</p>
       </section>
       <section className="settings-group" aria-label="Journal">
         <h2>Journal</h2>

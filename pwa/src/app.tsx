@@ -16,11 +16,14 @@ import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
 import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
 import { JournalBackup } from './JournalBackup'
 import {
-  dateKey, demoDay, demoGoals, demoProfile, formatDate, formatNumber as fmt, loadState, mealTotals,
+  dateKey, demoDay, demoBody, demoGoals, demoProfile, formatDate, formatNumber as fmt, loadState, mealTotals,
   removeEntry, saveEntry, storageKey, summarize, uid, type Chat, type DayLog, type Journal,
   type Meal, type State, type Workout,
 } from './data'
-import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
+import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, TargetsForm, WorkoutForm } from './forms'
+import { slotLabels, slotOf, type MealSlot } from './nutrition/diary'
+import { microDefs } from './nutrition/micronutrients'
+import { activeGoals, effectiveTargets } from './nutrition/targets'
 import { Icon, Row, SectionTitle } from './scene'
 import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, withoutIncompleteSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
@@ -40,7 +43,7 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string; sets?:string[]}
+type Modal={kind:string; movement?:JointAction; meal?:Meal; slot?:MealSlot; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string; sets?:string[]}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -63,7 +66,10 @@ export function App() {
   const [notice,setNotice]=useState('')
   const [storageError,setStorageError]=useState('')
   const journal=state.demo?state.sample:state.personal
-  const goals=state.demo?state.sampleGoals??demoGoals:state.goals
+  const rawGoals=state.demo?state.sampleGoals??demoGoals:state.goals
+  // 2.5: targets are the user's edits, then goals they set earlier, then estimates from their measurements.
+  const targets=effectiveTargets(rawGoals,state.demo?demoBody:state.body,state.demo?undefined:state.targetOverrides)
+  const goals=activeGoals(rawGoals,targets)
   const person=state.demo?state.sampleProfile??demoProfile:state.profile
   const meals=journal.meals.filter(meal=>meal.day===day)
   const totals=mealTotals(meals)
@@ -452,18 +458,18 @@ export function App() {
 
   function renderModal():{title:string;content:ReactNode}|undefined {
     if(!modal)return
-    const {kind,meal,workout,logKey}=modal
+    const {kind,meal,workout,logKey,slot}=modal
     switch(kind) {
       case 'info': return {title:modal.title!,content:<p className="sheet-copy">{modal.message}</p>}
       case 'mode': return {title:state.demo?'Demo data':'My journal',content:<><p className="sheet-copy">{state.demo?'You are browsing sample data. Entries saved in this mode stay in the demo journal. Switch to My Journal for your own entries.':'Your entries are stored in this browser on this device. The demo has its own sample journal.'}</p><button className="primary" onClick={switchMode}>{state.demo?'Open My Journal':'Open Demo'}</button></>}
       case 'meals': return {title:'Meals',content:<><p className="sheet-copy">{formatDate(day)}</p><button className="primary" onClick={()=>action('meal')}><Icon name="plus" size={17}/>Log Meal</button><div className="sheet-list">{meals.length?meals.map(item=><Row key={item.id} icon="nutrition" label={item.name} arrow onClick={()=>openMeal(item)}/>):<p>No meals logged for this day.</p>}</div></>}
-      case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
+      case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} slot={slot} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
       case 'barcode': return { title: 'Scan barcode', content: (
         <BarcodeScanner demo={state.demo} onManualMeal={() => {
           selectCurrentNutritionDay()
           action('meal')
-        }} onAdd={async (name, values, signal) => {
-          const saved = await saveMeal({ id: uid(), day: state.demo ? demoDay : dateKey(), name, ...values }, signal)
+        }} onAdd={async (name, values, signal, extra) => {
+          const saved = await saveMeal({ id: uid(), day: state.demo ? demoDay : dateKey(), name, ...values, slot: extra.slot, source: 'barcode', ...(extra.micros ? { micros: extra.micros } : {}) }, signal)
           if (saved && !signal.aborted) {
             selectCurrentNutritionDay()
             close()
@@ -471,7 +477,7 @@ export function App() {
           return saved
         }} />
       )}
-      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).filter(key=>meal![key]!==undefined).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(meal![key]!)}/>)}</div><button className="primary" onClick={()=>setModal({kind:'meal',meal})}>Edit Meal</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-meal',meal})}>Delete Meal</button></>}
+      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)} · {slotLabels[slotOf(meal!)]}{meal!.source==='barcode'?' · Scanned product':''}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).filter(key=>meal![key]!==undefined).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(meal![key]!)}/>)}{microDefs.filter(item=>meal!.micros?.[item.key]!==undefined).map(item=><Row key={item.key} icon="nutrition" label={item.label} end={fmt(meal!.micros![item.key]!)+' '+item.unit}/>)}</div><button className="primary" onClick={()=>setModal({kind:'meal',meal})}>Edit Meal</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-meal',meal})}>Delete Meal</button></>}
       case 'delete-meal': return {title:'Delete meal?',content:<Confirm text={'Remove '+meal!.name+' from this day’s meals?'} cancel={()=>openMeal(meal!)} onConfirm={async ()=>{if(await saveJournal(latest=>({meals:removeEntry(latest.meals,meal!.id)}),'Meal deleted'))close()}}/>}
       case 'totals': return {title:'Nutrition Totals',content:<><p className="sheet-copy">{formatDate(day)}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(totals[key])}/>)}</div></>}
       case 'session': {
@@ -539,7 +545,12 @@ export function App() {
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
       case 'steps': case 'sleep': case 'water': return {title:'Log '+({steps:'Steps',sleep:'Sleep',water:'Hydration'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
-      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={goals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
+      case 'targets': return {title:'Body and targets',content:state.demo
+        ? <><p className="sheet-copy">The demo uses sample measurements and sample goals. Switch to My Journal to enter your own.</p><button className="primary" onClick={switchMode}>Open My Journal</button></>
+        : <TargetsForm body={state.body} overrides={state.targetOverrides} onSave={async (body,overrides)=>{
+          if(await persist(latest=>{const next={...latest};if(body)next.body=body;else delete next.body;if(overrides)next.targetOverrides=overrides;else delete next.targetOverrides;return next},'Targets saved'))close()
+        }}/>}
+      case 'goals': return {title:'Edit Goals',content:<GoalForm goals={rawGoals} demo={state.demo} onSave={async next=>{if(await persist(latest=>({...latest,[state.demo?'sampleGoals':'goals']:next}),'Goals saved'))close()}}/>}
       case 'profile': return {title:'Edit Profile',content:<ProfileForm profile={person} onSave={async next=>{if(await saveProfile(next))close()}}/>}
       case 'notifications': return {title:'Notifications',content:<><p className="sheet-copy">You’re all caught up. This preview can save your preference on this device.</p><label className="checkbox"><input type="checkbox" checked={state.reminders} onChange={event=>{const reminders=event.target.checked;void persist(latest=>({...latest,reminders}))}}/>Save preference for workout reminders</label></>}
       case 'preferences': return {title:'Nutrition Preferences',content:<form onSubmit={async event=>{event.preventDefault();const value=String(new FormData(event.currentTarget).get('note')??'').trim();if(await persist(latest=>({...latest,preference:value}),'Preference saved'))close()}}><label>Meal notes<textarea name="note" defaultValue={state.preference} maxLength={300} placeholder="Add a note for yourself"/></label><button className="primary" type="submit">Save Preference</button></form>}
@@ -575,11 +586,11 @@ export function App() {
     </nav>
     <main id="screen" ref={mainRef}>
       {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
-      {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')}/>}
+      {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
-        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} switchJournal={() => action('mode')} />}
+        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={Boolean(state.body)} switchJournal={() => action('mode')} />}
       {current==='friends' && <Friends person={person} history={workoutHistory} today={state.demo ? demoDay : today} detailed={detailed}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
