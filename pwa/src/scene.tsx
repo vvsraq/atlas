@@ -5,7 +5,7 @@ import {
   IconMicrophone, IconMoon, IconPencil, IconPlayerPlayFilled, IconPlus, IconSend2, IconSettings,
   IconSearch, IconShieldCheck, IconShoe, IconSparkles, IconTargetArrow, IconToolsKitchen2, IconTrendingUp,
   IconUserFilled, IconWalk, IconBed, IconBowlSpoon, IconAdjustmentsHorizontal, IconBarbellOff,
-  IconHomeFilled, IconBowlFilled, IconSparklesFilled, IconX, IconTrash, IconWeight,
+  IconHeart, IconShare2, IconUsers, IconHomeFilled, IconBowlFilled, IconSparklesFilled, IconX, IconTrash, IconWeight,
 } from '@tabler/icons-react'
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { dateKey, dayDate, daysOfWeek, formatNumber, percent, type Goals, type Totals } from './data'
@@ -21,6 +21,7 @@ const icons = {
   camera:IconCamera, edit:IconPencil, shoe:IconShoe, trend:IconTrendingUp, sliders:IconAdjustmentsHorizontal,
   apple:IconApple, watch:IconDeviceWatch, shield:IconShieldCheck, moon:IconMoon, chat:IconMessageCircle,
   mic:IconMicrophone, send:IconSend2, plus:IconPlus, x:IconX, trash:IconTrash,
+  heart:IconHeart, share:IconShare2, friends:IconUsers,
   check:IconCheck, activity:IconActivity, rest:IconBarbellOff, weight:IconWeight,
 }
 export type Glyph = keyof typeof icons | 'protein' | 'steps'

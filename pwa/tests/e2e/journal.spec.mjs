@@ -1,9 +1,9 @@
 import { expect } from '@playwright/test'
-import { markDone, test } from './fixtures.mjs'
+import { navRole, markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const heading = (scope, name) => scope.getByRole('heading', { name, exact: true })
-const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
+const nav = (page, name) => page.getByRole('navigation').getByRole(navRole(name), { name, exact: true })
 const dialog = (page) => page.getByRole('dialog')
 const testMeal = 'Test oat bowl'
 const mealRow = (page) => page.getByRole('button', { name: /^Test oat bowl/ })

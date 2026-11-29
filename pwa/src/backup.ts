@@ -1,3 +1,4 @@
+import { appName } from './brand.ts'
 import { isRir } from './workoutRecords.ts'
 import { nutrients, type State } from './data.ts'
 
@@ -81,10 +82,10 @@ export function decodeBackup(contents: string): State {
     throw new Error('This backup is damaged or is not readable JSON.')
   }
   if (!record(backup) || backup.format !== format) {
-    throw new Error('Choose a backup exported from Atlas.OS.')
+    throw new Error('Choose a backup exported from ' + appName + '.')
   }
   if (backup.version !== version) {
-    throw new Error('This Atlas.OS backup version is unsupported.')
+    throw new Error('This ' + appName + ' backup version is unsupported.')
   }
   if (!validState(backup.state)) {
     throw new Error('This backup contains missing or invalid journal data.')

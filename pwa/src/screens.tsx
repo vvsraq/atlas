@@ -4,6 +4,7 @@ import { nutritionLearnHref } from './nutrition/topics'
 import { useMemo, useState } from 'react'
 import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
+import { appName } from './brand'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
 type HomeProps = Dashboard & {empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
@@ -181,7 +182,7 @@ export function Calories({day,setDay,totals,goals,demo,go,info}:Dashboard & {go:
       </div>
     </section>
     <section className="panel chart-panel calorie-chart">
-      <div className="chart-title"><h2>Calorie Burn {sample && <span>(Total: 2,340 kcal)</span>}</h2><button aria-label="About calorie burn" onClick={()=>info('Calorie Burn','This sample burn chart is separate from logged food intake. Atlas.OS has no wearable connection in this build.')}><Icon name="info" size={17}/></button></div>
+      <div className="chart-title"><h2>Calorie Burn {sample && <span>(Total: 2,340 kcal)</span>}</h2><button aria-label="About calorie burn" onClick={()=>info('Calorie Burn','This sample burn chart is separate from logged food intake. '+appName+' has no wearable connection in this build.')}><Icon name="info" size={17}/></button></div>
       <Chart type="area" sample={sample} goal={goal}/>
     </section>
     <section className="panel list breakdown"><SectionTitle title="Calories Breakdown"/>

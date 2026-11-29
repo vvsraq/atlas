@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test'
-import { markDone, test } from './fixtures.mjs'
+import { navRole, markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
-const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
+const nav = (page, name) => page.getByRole('navigation').getByRole(navRole(name), { name, exact: true })
 const dialog = page => page.getByRole('dialog')
 
 test('finished workout coverage lists its sets and updates after editing and removing a set', async ({ page }) => {

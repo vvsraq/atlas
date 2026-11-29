@@ -23,3 +23,7 @@ export async function markDone(scope) {
     if (await button.isEnabled()) await button.click()
   }
 }
+
+// 2.1: the five main sections are tabs in a floating bar. Journal shortcuts such as Nutrition stay links.
+export const tabNames = ['Home', 'Workouts', 'Library', 'Friends', 'You']
+export const navRole = name => (tabNames.includes(name) ? 'tab' : 'link')

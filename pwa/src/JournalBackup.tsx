@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { decodeBackup, encodeBackup } from './backup'
+import { appName } from './brand'
 import { dateKey, formatNumber, type Journal, type State } from './data'
 
 async function saveBackup(contents: string) {
@@ -53,7 +54,7 @@ export function JournalBackup({ readJournal, onRestore }: {
     try {
       await saveBackup(encodeBackup(readJournal()))
     } catch {
-      setError('Atlas.OS could not export a backup. Try again.')
+      setError(appName + ' could not export a backup. Try again.')
     }
   }
 
@@ -65,10 +66,10 @@ export function JournalBackup({ readJournal, onRestore }: {
     setError('')
     setPreview(undefined)
     try {
-      if (file.size > 20 * 1024 * 1024) throw new Error('Choose an Atlas.OS backup smaller than 20 MB.')
+      if (file.size > 20 * 1024 * 1024) throw new Error('Choose an ' + appName + ' backup smaller than 20 MB.')
       setPreview(decodeBackup(await file.text()))
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Atlas.OS could not read this file.')
+      setError(failure instanceof Error ? failure.message : appName + ' could not read this file.')
     } finally {
       setBusy(false)
     }

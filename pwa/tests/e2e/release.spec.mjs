@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { navRole } from './fixtures.mjs'
 
 
 // 2.0 release check (GPT review): a synthetic 1.6 profile with a workout in progress upgrades,
@@ -8,7 +9,7 @@ const sessionKey = 'atlas.os.react.session.v1'
 const settingsKey = 'atlas.os.interface.v1'
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = page => page.getByRole('dialog')
-const tab = (page, name) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
+const tab = (page, name) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole(navRole(name), { name, exact: true })
 const readJson = (page, key) => page.evaluate(name => JSON.parse(localStorage.getItem(name) ?? 'null'), key)
 const now = new Date('2026-01-07T15:00:00Z')
 
@@ -149,10 +150,10 @@ test('finishing with an open set asks first and can leave it out', async ({ page
   expect(saved[0].sets.map(set => [set.exercise, set.reps, set.weight])).toEqual([['Deadlift', 3, 0]])
 })
 
-test('Learn, Joint Action Coverage and Training are reachable from the four tabs', async ({ page }) => {
+test('Learn, Joint Action Coverage and Training are reachable from the five tabs', async ({ page }) => {
   await page.goto('./')
   await button(page, 'Skip setup, start logging').click()
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveCount(4)
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab')).toHaveCount(5)
   await page.getByRole('link', { name: /^Nutrition/ }).first().click()
   await page.getByRole('link', { name: 'Learn', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Nutrition Learn', exact: true })).toBeVisible()
