@@ -76,7 +76,7 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light'], [320, 'light'], [39
     await page.reload()
     await expect(hydration(page)).toContainText('59% of target')
     await page.getByRole('link', { name: 'Profile and settings' }).click()
-    await button(page, 'Profile').click()
+    await page.getByRole('link', { name: 'Profile', exact: true }).click()
     await button(page, 'Edit Goals').click()
     const waterGoal = dialog(page).getByLabel('Water goal (mL)')
     await expect(waterGoal).toHaveValue('2000')
