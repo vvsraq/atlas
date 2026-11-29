@@ -26,6 +26,7 @@ import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 import { BottomNav } from './BottomNav'
 import { Friends } from './Friends'
 import { tabForScreen, tabs } from './navigation'
+import { appName } from './brand'
 
 const journalLinks = [{route:'nutrition',label:'Nutrition'},{route:'progress',label:'Progress'},{route:'alfred',label:'Alfred'}] as const
 const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training','settings','friends'])
@@ -214,7 +215,7 @@ export function App() {
     try {
       return navigator.locks ? await navigator.locks.request(storageKey,update) : update()
     } catch {
-      setStorageError('Atlas.OS could not save to this browser. Free some storage and try again.')
+      setStorageError(appName+' could not save to this browser. Free some storage and try again.')
       return false
     }
   }
@@ -227,7 +228,7 @@ export function App() {
     setChatId('')
     setPrompt('')
     if (!writeSessions(emptySessions())) {
-      setStorageError('The journal was restored. Atlas.OS could not clear workouts in progress. Free some storage and retry.')
+      setStorageError('The journal was restored. '+appName+' could not clear workouts in progress. Free some storage and retry.')
       return false
     }
 
@@ -243,7 +244,7 @@ export function App() {
       setStorageError('')
       return true
     } catch {
-      setStorageError('Atlas.OS could not save to this browser. Free some storage and try again.')
+      setStorageError(appName+' could not save to this browser. Free some storage and try again.')
       return false
     }
   }
@@ -262,7 +263,7 @@ export function App() {
       setStorageError('')
       return nextWorkout
     } catch {
-      setStorageError('Atlas.OS could not save to this browser. Free some storage and try again.')
+      setStorageError(appName+' could not save to this browser. Free some storage and try again.')
       return undefined
     }
   }
@@ -306,7 +307,7 @@ export function App() {
   async function finishSession(id: string, dropIncomplete = false) {
     if (finishing.current) return
     if (!navigator.locks) {
-      setStorageError('This browser cannot safely finish a workout. Open Atlas on a supported browser.')
+      setStorageError('This browser cannot safely finish a workout. Open '+appName+' on a supported browser.')
       return
     }
     finishing.current = true
@@ -543,7 +544,7 @@ export function App() {
 
   const sheet=renderModal()
   return <div className={'app '+(current==='alfred'?'alfred-shell':'')} data-route={current||'home'} data-build={build}>
-    <header className="top"><a className="wordmark" href={link('')} aria-label="Atlas.OS Home">atlas.os</a><div>
+    <header className="top"><a className="wordmark" href={link('')} aria-label={appName+' Home'}>{appName}</a><div>
       <button aria-label="Notifications" className="icon-button" onClick={()=>action('notifications')}><Icon name="bell" size={21}/></button>
       <a aria-label="Profile and settings" className="icon-button" href={link('settings')}><Icon name="settings" size={21}/></a>
     </div></header>

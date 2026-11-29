@@ -289,3 +289,18 @@ test('a real touch slide selects the tab under the finger (Chromium touch events
   await touch('touchEnd')
   await expect(page).toHaveURL(/#\/$/)
 })
+
+
+test('the visible name is Atlas™ and Home Screen labels stay Atlas', async ({ page }) => {
+  await page.goto('./')
+  await expect(page).toHaveTitle('Atlas™')
+  await expect(page.getByRole('link', { name: 'Atlas™ Home' })).toHaveText('Atlas™')
+  const meta = await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')
+  expect(meta).toBe('Atlas')
+  const manifest = await page.evaluate(async () => {
+    const href = document.querySelector('link[rel=manifest]').href
+    return fetch(href).then(r => r.json())
+  })
+  expect(manifest.name).toBe('Atlas™')
+  expect(manifest.short_name).toBe('Atlas')
+})

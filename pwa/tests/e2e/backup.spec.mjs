@@ -156,7 +156,7 @@ test('restore reports a quota error clearing drafts and succeeds on retry', asyn
   await openBackup(page)
   await importBackup(page, file)
   await button(dialog(page), 'Restore backup').click()
-  await expect(dialog(page).getByRole('alert')).toContainText('The journal was restored. Atlas.OS could not clear workouts in progress.')
+  await expect(dialog(page).getByRole('alert')).toContainText('The journal was restored. Atlas™ could not clear workouts in progress.')
   await expect(page.getByText('Backup restored', { exact: true })).toHaveCount(0)
   expect(JSON.parse(await snapshot(page))).toEqual(original)
   expect(await readDrafts()).toBe(before)
