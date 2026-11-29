@@ -266,7 +266,8 @@ for (const width of [390, 320]) {
     for (const theme of ['Dark', 'Light']) {
       test(`calendar and label polish at ${width}px (${font} font, ${theme} theme)`, async ({ page }) => {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 640 })
-        await page.emulateMedia({ colorScheme: theme.toLowerCase() })
+        // Measure the resting layout after a tap, outside the press animation.
+        await page.emulateMedia({ colorScheme: theme.toLowerCase(), reducedMotion: 'reduce' })
         await page.clock.setFixedTime(new Date(2025, 10, 25, 12))
         await visit(page, 'settings')
         await page.getByLabel('Theme').selectOption(theme)
