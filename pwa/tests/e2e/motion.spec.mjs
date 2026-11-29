@@ -46,6 +46,8 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
 
       // The decorative wash stays mounted after its opacity animation ends.
       await expect(row.locator('.set-saved-wash')).toHaveCount(1)
+      await expect(row.locator('.set-saved-check')).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'check-pop')
+      await expect(row.locator('.set-saved-wash')).toHaveCSS('animation-name', 'wash-out')
       await expect(row.getByRole('status')).toHaveText('Set saved')
       await expect(row.getByRole('button', { name: 'Set 2 done' })).toBeDisabled()
       expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10])
