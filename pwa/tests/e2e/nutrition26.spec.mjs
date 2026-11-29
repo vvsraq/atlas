@@ -32,7 +32,7 @@ async function fixture(page, width, theme, preload) {
     const key = 'atlas.os.react.v1'
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(state))
   }, legacyJournal())
-  await page.goto('./#/nutrition')
+  await page.goto(preload ? './#/nutrition' : './#/settings')
 }
 
 async function checkWidth(page, scope, width) {
@@ -44,7 +44,6 @@ async function checkWidth(page, scope, width) {
 for (const [width, theme] of [[320, 'dark'], [390, 'light'], [320, 'light'], [390, 'dark']]) {
   test(`restores legacy hydration, adds water, and edits the target at ${width}px in ${theme}`, async ({ page }) => {
     await fixture(page, width, theme, false)
-    await page.goto('./#/settings')
     await button(page, 'Export or restore journal').click()
     await dialog(page).locator('input[type=file]').setInputFiles({
       name: 'synthetic-2.5-backup.json', mimeType: 'application/json',
@@ -52,7 +51,7 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light'], [320, 'light'], [39
     })
     await button(dialog(page), 'Restore backup').click()
     await expect(dialog(page)).toBeHidden()
-    await page.goto('./#/nutrition')
+    await page.getByRole('navigation', { name: 'Journal tools' }).getByRole('link', { name: 'Nutrition' }).click()
     await expect(hydration(page)).toContainText('32 fl oz')
     await expect(hydration(page)).toContainText('Estimated target')
     await expect(hydration(page)).toContainText('81.2 fl oz')
@@ -73,7 +72,7 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light'], [320, 'light'], [39
     await expect(hydration(page)).not.toContainText('Estimated target')
     await page.reload()
     await expect(hydration(page)).toContainText('59% of target')
-    await page.goto('./#/')
+    await page.getByRole('link', { name: 'Atlas™ Home' }).click()
     await button(page, 'Hydration 1,182.9 mL').click()
     await button(dialog(page), 'Remove water entry 1').click()
     await button(dialog(page), 'Remove entry').click()
@@ -82,7 +81,7 @@ for (const [width, theme] of [[320, 'dark'], [390, 'light'], [320, 'light'], [39
 }
 
 for (const [width, theme] of [[320, 'light'], [390, 'dark'], [320, 'dark'], [390, 'light']]) {
-  test(`creates, logs, and copies a recipe with version 1 backup at ${width}px in ${theme}`, async ({ page }) => {
+  test(`logs a recipe and copies a meal or day at ${width}px in ${theme}`, async ({ page }) => {
     await fixture(page, width, theme, true)
     const sheet = dialog(page)
     const breakfast = page.locator('[data-slot=breakfast]')
