@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   categoryNotes,
   equipmentLabels,
@@ -31,6 +31,7 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
   anatomyBack?: string
   trainingBack?: string
 }) {
+  const searchRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | ''>('')
   const [gear, setGear] = useState<Equipment | ''>('')
@@ -55,7 +56,7 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
           </a>
           <h1 tabIndex={-1}>{selected.name}</h1>
         </div>
-        <article className="panel library-detail" aria-label={selected.name}>
+        <article key={selected.name} className="panel library-detail" aria-label={selected.name}>
           <p className="form-note">{equipmentLabels[selected.equipment]}</p>
           <h2>Muscles</h2>
           <p><strong>Primary</strong> · <MuscleGroups groups={selected.primary} /></p>
@@ -124,6 +125,8 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
         <label>
           Search exercises
           <input
+            ref={searchRef}
+            type="search"
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder="Name, alias, or muscle"
@@ -153,7 +156,13 @@ export function ExerciseLibrary({ exercisePath, anatomyBack, trainingBack }: {
             </select>
           </label>
           {filtered && (
-            <button type="button" className="text-button" onClick={() => { setQuery(''); setMuscle(''); setGear(''); setAction('') }}>
+            <button type="button" className="text-button" onClick={() => {
+              setQuery('')
+              setMuscle('')
+              setGear('')
+              setAction('')
+              searchRef.current?.focus()
+            }}>
               Clear filters
             </button>
           )}

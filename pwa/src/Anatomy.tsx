@@ -134,7 +134,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
 
   return (
     <div className="screen connecting exercise-library">
-      {muscle ? <MuscleDetail muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail action={action} trainingBack={trainingBack} /> : (
+      {muscle ? <MuscleDetail key={muscle.id} muscle={muscle} group={initialGroup} trainingBack={trainingBack} /> : action ? <ActionDetail key={action.id} action={action} trainingBack={trainingBack} /> : (
         <>
           <div className="detail-title">
             <a className="back" href={trainingBack ?? '#/workouts'} aria-label={trainingBack ? 'Back to Training' : 'Back to Workouts'}><Icon name="left" size={25} /></a>
@@ -193,7 +193,7 @@ export function Anatomy({ tab, id, initialGroup, trainingBack }: {
                 name: item.name, description: item.joint, href: actionHref(item.id),
               }))
               : searchMuscles(muscleQuery, group, region).map(item => ({
-                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, group, trainingBack),
+                name: item.name, description: item.region + ' · ' + muscleLabels[item.group], href: muscleHref(item.id, initialGroup, trainingBack),
               }))}
             label={showingActions ? 'Joint action results' : 'Muscle results'}
             entryLabel={showingActions ? 'joint action' : 'muscle'}

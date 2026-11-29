@@ -347,7 +347,7 @@ export function App() {
       case 'session': {
         const draft=activeSession(sessions,state.demo)
         if(!draft)return
-        return {title:modal.resumed?'Resume Workout':'Start Workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} workout={draft} onDraft={next=>{writeSession(state.demo,next)}} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
+        return {title:modal.resumed?'Resume Workout':'Start Workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm day={draft.day} demo={state.demo} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onSave={entry=>{void finishSession(entry)}}/></>}
       }
       case 'discard-session': return {title:'Discard workout?',content:<Confirm text="Remove this workout in progress? Logged sets will not be added to history." confirmLabel="Discard" cancel={()=>setModal({kind:'session',resumed:true})} onConfirm={()=>{writeSession(state.demo,null);close();setNotice('Workout discarded')}}/>}
       case 'workout': {

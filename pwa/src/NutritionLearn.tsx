@@ -69,7 +69,7 @@ export function NutritionLearn({ active, id }: { active: boolean; id: string }) 
         <h1 tabIndex={-1}>{topic?.name ?? (id ? 'Nutrition topic unavailable' : 'Nutrition Learn')}</h1>
       </div>
       <aside className="panel nutrition-disclaimer" aria-label="Education notice">{nutritionDisclaimer}</aside>
-      {topic ? <TopicDetail topic={topic} /> : id ? (
+      {topic ? <TopicDetail key={topic.id} topic={topic} /> : id ? (
         <p className="form-note">Choose Back to Learn to browse available topics.</p>
       ) : (
         <>
