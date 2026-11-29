@@ -78,11 +78,26 @@ main { min-width: 0; }
 .screen-heading p, .detail-title p, .steps-date { font-size: 15px; color: var(--muted); margin-bottom: 3px; line-height: 1.2; }
 .home { padding-top: 16px; gap: 11px; }
 .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0; }
-.calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; margin: 2px 3px 2px; }
-.calendar button { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 44px; color: var(--ink); }
-.calendar span { font-size: 13px; line-height: 1.2; color: var(--muted); }
+.calendar { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; margin-block: 2px; }
+.calendar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 72px;
+  padding: 6px 5px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.calendar span { font-size: 12px; line-height: 1.2; color: var(--muted); }
 .calendar strong { font-size: 17px; line-height: 1.2; }
-.calendar button[aria-pressed="true"] { border-color: var(--border); background: var(--surface); }
+.calendar small { font-size: 12px; line-height: 1.2; letter-spacing: -.025em; }
+.calendar button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.calendar button[aria-pressed="true"] span { color: inherit; }
 .training { min-height: 128px; padding: 9px 14px 10px; }
 .training-link { display: grid; grid-template-columns: 1fr auto; text-align: left; width: 100%; align-items: center; }
 .training-link span { font-size: 14px; color: var(--muted); }
@@ -121,7 +136,7 @@ main { min-width: 0; }
 .row i { width: 27px; color: var(--ink); display: inline-grid; place-items: center; flex-shrink: 0; }
 .row-content { display: flex; flex: 1 1 auto; min-width:0; align-items: center; min-height: inherit; padding-block: 5px; gap: 7px; border-bottom: 1px solid var(--line); }
 .row:last-child .row-content { border-bottom-color: transparent; }
-.row-label { color: var(--ink); font-size: 17px; line-height: 1.22; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.row-label { color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.22; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .row-label small { display:block; color:var(--dim); font-size: 15px; font-weight:400; margin-top:3px; }
 .row-end { font-size: 14px; color: var(--ink); flex: 0 1 auto; max-width: 54%; text-align: right; overflow-wrap: anywhere; }
 .row-content > svg { color:var(--ink); }
@@ -130,7 +145,6 @@ main { min-width: 0; }
 .home .overview .section-title { margin-bottom:3px; }
 .nutrition { padding-top: 13px; gap: 9px; }
 .nutrition .calendar { margin-top:0; margin-bottom:3px; }
-.nutrition .calendar button { min-height:42px; }
 .intake { text-align: left; display:flex; justify-content:space-between; align-items:center; padding:8px 12px 7px 13px; min-height:77px; }
 .intake > span { display:flex; flex-direction:column; gap:2px; min-width:0; overflow-wrap:anywhere; }
 .intake small { color:var(--ink); font-size: 15px; }
@@ -303,7 +317,8 @@ main { min-width: 0; }
   .screen { padding-inline:12px; }
   .screen.wide { padding-inline:10px; }
   .top { margin-inline:16px 13px; }
-  .calendar { gap:5px; }
+  .calendar { gap: 3px; }
+  .calendar small { font-size: 10.5px; letter-spacing: -.05em; }
   .grid { gap:6px; }
   .metric { padding-inline:7px; }
   .metric-large .ring { width: 31px; height: 31px; }
@@ -538,6 +553,11 @@ main { min-width: 0; }
   to { opacity: 0; }
 }
 
+/* Refresh the ink token inside settings groups when WebKit applies the light theme. */
+:root[data-theme="light"],
+:root[data-theme="light"] .settings-group {
+  --ink: #000;
+}
 :root[data-theme="light"] {
   color-scheme: light;
   --accent: #514396;
@@ -545,7 +565,6 @@ main { min-width: 0; }
   --canvas: #fff;
   --surface: #f4f4f4;
   --raised: #e8e8e8;
-  --ink: #000;
   --muted: #4d4d4d;
   --dim: #707070;
   --line: #d4d4d4;
@@ -565,7 +584,7 @@ main { min-width: 0; }
   min-height: 44px;
 }
 .camera, .composer-input > button { width: 44px; }
-.section-title:is(button), .row:is(a, button), .sheet input, .nutrition .calendar button {
+.section-title:is(button), .row:is(a, button), .sheet input {
   min-height: 44px;
 }
 .journal-nav { display: flex; gap: 16px; padding: 0 22px; }
@@ -582,9 +601,6 @@ main { min-width: 0; }
   background: var(--ink);
   border-radius: 2px;
 }
-.calendar button[aria-pressed="true"] { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
-.calendar button[aria-pressed="true"] span { color: inherit; }
-.calendar small { font-size: 13px; }
 .home-next, .home-journal { padding: 14px; border-radius: 12px; }
 .home-next { display: grid; gap: 6px; }
 .eyebrow { color: var(--dim); text-transform: uppercase; letter-spacing: 1px; font-size: 14px; font-weight: 700; }
@@ -603,7 +619,7 @@ main { min-width: 0; }
 .setup { padding: 16px 16px 24px; gap: 12px; }
 .setup-mark { border-radius: 14px; }
 .setup-options { display: grid; gap: 6px; padding: 0; margin: 0; border: 0; min-width: 0; }
-.setup-options legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.setup-options legend { color: var(--ink); font-weight: 700; padding: 0; margin-bottom: 8px; }
 .setup-option {
   display: flex;
   position: relative;
@@ -615,11 +631,15 @@ main { min-width: 0; }
   background: var(--surface);
   border-radius: 12px;
   cursor: pointer;
+  color: var(--ink);
+  font-weight: 700;
 }
 .setup-option input { position: absolute; opacity: 0; }
 .setup-option:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.setup-option:has(:checked) { background: var(--ink); color: var(--canvas); border-color: var(--ink); font-weight: 700; }
+.setup-option:has(:checked) { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
 .setup-option small, .plan-days small { display: block; font-size: 15px; font-weight: 400; margin-top: 2px; }
+.setup-option small { color: var(--muted); }
+.setup-option:has(:checked) small { color: color-mix(in srgb, var(--canvas) 72%, var(--ink)); }
 .setup .primary { min-height: 52px; }
 button:disabled:is(.primary, .secondary) { background: transparent; color: var(--dim); border: 2px dashed var(--border); }
 .setup-progress { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 15px; }
@@ -632,6 +652,9 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
 .plan-days small { color: var(--muted); }
 .settings-group h2 { color: var(--dim); text-transform: uppercase; letter-spacing: 1px; font-size: 14px; padding-block: 10px; }
 .settings-group label, .settings-link {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
   text-align: start;
   display: flex;
   width: 100%;
@@ -650,6 +673,7 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
   border-radius: 9px;
   background: var(--canvas);
   font: inherit;
+  font-weight: 400;
 }
 .settings-group .day-choices { margin-block: 10px; }
 .library-facts { margin: 0 0 12px; }
@@ -672,8 +696,6 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
 
 .home-next .next-session-name { overflow-wrap: anywhere; font-size: 34px; letter-spacing: -1px; }
 .home-next .form-note { font-size: 15px; }
-.home .calendar { gap: 4px; }
-.home .calendar button { min-height: 58px; }
 .home .overview .row, .nutrition .overview .row, .insights .row,
 .breakdown .row, .settings .row, .alfred .row, .alfred .chats .row,
 .sheet-list .row, .suggestion-list button { min-height: 44px; }
@@ -681,7 +703,6 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
 .setup-option { border-color: var(--border); min-height: 48px; }
 .exercise-library [aria-label="Exercise results"] { background: var(--canvas); padding-inline: 0; border: 0; }
 .exercise-library [aria-label="Exercise results"] .row { min-height: 60px; gap: 12px; }
-.exercise-library .row-label { font-size: 17px; font-weight: 700; }
 .library-quick-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .library-quick-filters button {
   min-height: 44px;
