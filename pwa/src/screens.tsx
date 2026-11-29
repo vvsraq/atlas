@@ -88,8 +88,8 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
   </div>
 }
 
-export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,openTotals}:Dashboard & {
-  meals:Meal[]; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void
+export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,openTotals,openScanner}:Dashboard & {
+  meals:Meal[]; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void; openScanner:()=>void
 }) {
   return <div className="nutrition screen">
     <div className="screen-heading nutrition-heading">
@@ -97,7 +97,10 @@ export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,o
         <p>{formatDate(day)}</p>
         <h1 tabIndex={-1}>Nutrition</h1>
       </div>
-      <a className="reference-link nutrition-learn-link" href={nutritionLearnHref}>Learn</a>
+      <div className="nutrition-heading-actions">
+        <button className="secondary" onClick={openScanner}><Icon name="camera" size={18}/> Scan</button>
+        <a className="reference-link nutrition-learn-link" href={nutritionLearnHref}>Learn</a>
+      </div>
     </div>
     <Calendar day={day} change={setDay}/>
     <button className="panel intake" onClick={()=>go('calories')}><span><small>Today’s Intake</small><strong>{fmt(totals.calories)} kcal</strong>{goals.calories>0 && <span>/ {fmt(goals.calories)} kcal</span>}</span>
