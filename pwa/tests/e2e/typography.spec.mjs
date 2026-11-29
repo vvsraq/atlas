@@ -224,3 +224,97 @@ test('Home and You use readable list labels and descriptions', async ({ page }) 
     }
   }
 })
+
+const typography = locator => locator.evaluateAll(nodes => nodes.map(node => {
+  const { fontFamily, fontWeight, color } = getComputedStyle(node)
+  return { fontFamily, weight: Number(fontWeight), color }
+}))
+
+async function checkCalendar(page, selectedStatus) {
+  const pills = page.locator('.calendar button')
+  await expect(pills).toHaveCount(7)
+  await expect(page.locator('.calendar button[aria-pressed="true"]')).toHaveCount(1)
+  if (selectedStatus) {
+    await expect(page.locator('.calendar button[aria-pressed="true"] small')).toHaveText(selectedStatus)
+  }
+  await page.evaluate(() => document.fonts.ready)
+  const layout = await pills.evaluateAll(nodes => nodes.map(node => {
+    const { left, right, top, bottom, height } = node.getBoundingClientRect()
+    const range = document.createRange()
+    const textBoxes = [...node.children].flatMap(child => {
+      range.selectNodeContents(child)
+      return [child.getBoundingClientRect(), ...range.getClientRects()]
+    })
+    return {
+      name: node.getAttribute('aria-label'),
+      height,
+      overflow: node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight,
+      padding: Math.min(...textBoxes.flatMap(box => [box.left - left, right - box.right, box.top - top, bottom - box.bottom])),
+    }
+  }))
+  for (const { name, height, overflow, padding } of layout) {
+    expect(height, name).toBeGreaterThanOrEqual(60)
+    expect(overflow, name).toBe(false)
+    expect(padding, name).toBeGreaterThanOrEqual(5.75)
+  }
+}
+
+for (const width of [390, 320]) {
+  for (const font of ['default', 'wide']) {
+    for (const theme of ['Dark', 'Light']) {
+      test(`calendar and label polish at ${width}px (${font} font, ${theme} theme)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 640 })
+        await page.emulateMedia({ colorScheme: theme.toLowerCase() })
+        await page.clock.setFixedTime(new Date(2025, 10, 25, 12))
+        await visit(page, 'settings')
+        await page.getByLabel('Theme').selectOption(theme)
+        await page.reload()
+        await expect(page.getByLabel('Theme')).toHaveValue(theme)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
+        if (font === 'wide') {
+          await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important }' })
+        }
+        const headingNode = page.getByRole('heading', { level: 1, name: 'You', exact: true })
+        const [heading] = await typography(headingNode)
+        expect(heading.weight).toBeGreaterThanOrEqual(700)
+        for (const name of ['Theme', 'Logging mode', 'Lifting experience']) {
+          const labelNode = page.locator('.settings-group label').filter({ has: page.getByLabel(name) })
+          const [label] = await typography(labelNode)
+          expect(label.fontFamily, name).toBe(heading.fontFamily)
+          expect(label.color, name).toBe(heading.color)
+          expect(label.weight, name).toBeGreaterThanOrEqual(700)
+        }
+
+        await visit(page, 'library')
+        const row = page.locator('.row-label').filter({ has: page.locator('small') }).first()
+        await expect(row).toBeVisible()
+        const [title] = await typography(row)
+        const [subtitle] = await typography(row.locator('small'))
+        expect(title.color).toBe(heading.color)
+        expect(title.weight).toBeGreaterThanOrEqual(700)
+        expect(subtitle.color).not.toBe(title.color)
+        expect(subtitle.weight).toBeLessThan(600)
+
+        await visit(page)
+        await expect(page.locator('.calendar small').filter({ hasText: /^Open$/ })).toHaveCount(6)
+        await checkCalendar(page, 'Today')
+        await page.locator('.calendar button').filter({ hasText: 'Open' }).first().click()
+        await checkCalendar(page, 'Open')
+
+        await visit(page, 'nutrition')
+        await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible()
+        await expect(page.locator('.calendar small')).toHaveCount(0)
+        await checkCalendar(page)
+
+        await visit(page, 'settings')
+        await button(page, 'Monday').click()
+        await button(page, 'Switch journal').click()
+        await button(page.getByRole('dialog'), 'Open My Journal').click()
+        await visit(page)
+        await expect(page.locator('.calendar small').filter({ hasText: /^Rest$/ })).toHaveCount(5)
+        await page.locator('.calendar button').filter({ hasText: 'Train' }).click()
+        await checkCalendar(page, 'Train')
+      })
+    }
+  }
+}
