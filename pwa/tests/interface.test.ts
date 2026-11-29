@@ -31,7 +31,7 @@ test('settings read the separate v1 key and normalize invalid values', () => {
     },
   })
   assert.deepEqual(result, {
-    version: 1, setupDone: true, theme: 'Light', mode: 'Keep it simple', experience: 'A while', days: [0, 5],
+    version: 1, setupDone: true, theme: 'Light', mode: 'Simple', experience: 'A while', days: [0, 5],
   })
 })
 
@@ -53,7 +53,7 @@ test('finishing a workout keeps the existing saved set shape', () => {
   assert.deepEqual(validateFinishedWorkout(oldWorkout), { workout: oldWorkout })
 })
 
-test('PRs beat a prior weight or rep count and ignore ties and future workouts', () => {
+test('a PR is a heavier load than any earlier finished workout; ties, reps, first logs and future workouts do not count', () => {
   const workout = {
     ...oldWorkout, id: 'new', day: '2025-11-26',
     sets: [
@@ -65,7 +65,8 @@ test('PRs beat a prior weight or rep count and ignore ties and future workouts',
     ],
   }
   const future = { ...workout, id: 'future', day: '2025-11-30', sets: [{ ...workout.sets[0], weight: 99 }] }
-  assert.deepEqual([...personalRecords(workout, [oldWorkout, workout, future])], ['reps', 'weight'])
+  assert.deepEqual([...personalRecords(workout, [oldWorkout, workout, future])], ['weight'])
+  assert.deepEqual([...personalRecords(oldWorkout, [oldWorkout])], [])
 })
 
 test('a journal saved without RIR loads unchanged from the v1 storage key', () => {
@@ -124,4 +125,16 @@ test('weekly PR totals use earlier history and preserve the order of same-day se
   assert.equal(countRecordsInRange(history, '2025-11-26', '2025-11-29'), 1)
   assert.deepEqual([...personalRecords(first, history)], ['first'])
   assert.equal(personalRecords(second, history).size, 0)
+})
+
+test('the Back quick filter only returns exercises that primarily train the back', async () => {
+  const { filterExercises } = await import('../src/exercises/query.ts')
+  const back = filterExercises({ back: true })
+  assert.ok(back.length > 10)
+  for (const exercise of back) {
+    assert.ok(exercise.primary.some(group => ['lats', 'upperBack', 'lowerBack', 'traps'].includes(group)), exercise.name)
+  }
+  assert.ok(!back.some(exercise => exercise.name === 'Bench press' || exercise.name === 'Back squat'))
+  const backWithChest = filterExercises({ back: true, muscle: 'chest' })
+  for (const exercise of backWithChest) assert.ok([...exercise.primary, ...exercise.secondary].includes('chest'))
 })

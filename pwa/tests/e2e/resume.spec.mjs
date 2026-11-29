@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { finishSetupForLegacyTests, test } from './fixtures.mjs'
+import { finishSetupForLegacyTests, markDone, test } from './fixtures.mjs'
 
 const journalKey = 'atlas.os.react.v1'
 const sessionKey = 'atlas.os.react.session.v1'
@@ -57,6 +57,7 @@ test('a workout in progress resumes after Atlas is closed and finishes once', as
   await expect(fieldset(reopened, 1).getByLabel('Exercise', { exact: true })).toHaveValue('Test row')
   await button(dialog(reopened), 'Add set').click()
   await fillSet(reopened, 2, 'Test squat', '5', '100')
+  await markDone(dialog(reopened))
   await button(dialog(reopened), 'Finish workout').click()
   await expect(dialog(reopened)).toBeHidden()
 
@@ -159,8 +160,10 @@ test('a cleared weight stays blank after reload and an entered 0 can be saved', 
   await button(page, 'Resume workout').click()
   await expect(dialog(page).getByRole('heading', { name: 'Resume workout' })).toBeVisible()
   await expect(fieldset(page, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('')
+  await markDone(dialog(page))
   await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeVisible()
+  await expect(dialog(page).getByRole('alert')).toHaveText('Tap Done on at least one set before finishing.')
   expect((await readJson(page, journalKey)).personal.workouts).toEqual([])
 
   await fieldset(page, 0).getByLabel('Weight (lb)', { exact: true }).fill('0')
@@ -168,6 +171,7 @@ test('a cleared weight stays blank after reload and an entered 0 can be saved', 
   await page.reload()
   await button(page, 'Resume workout').click()
   await expect(fieldset(page, 0).getByLabel('Weight (lb)', { exact: true })).toHaveValue('0')
+  await markDone(dialog(page))
   await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeHidden()
   await page.getByRole('button', { name: /^Blank weight session/ }).click()
@@ -267,6 +271,7 @@ test('Save refuses an incomplete merged draft even if the other tab edits while 
       acquired()
     }))
   }), journalKey)
+  await markDone(dialog(other))
   await button(dialog(other), 'Finish workout').click()
   await expect.poll(() => page.evaluate(async key => (
     (await navigator.locks.query()).pending.some(lock => lock.name === key)
@@ -276,13 +281,18 @@ test('Save refuses an incomplete merged draft even if the other tab edits while 
   await fieldset(page, 1).getByLabel('Exercise', { exact: true }).fill('Bicep curl')
   await page.evaluate(() => window.releaseJournalLock())
 
-  await expect(dialog(other).getByRole('alert')).toHaveText('Enter a positive whole number of reps for set 2.')
+  // Set 2 was added in the other tab and is not Done, so Finish asks instead of saving it.
+  await expect(dialog(other).getByRole('heading', { name: 'Finish without open sets?' })).toBeVisible()
+  await expect(dialog(other)).toContainText('Set 2 · Bicep curl')
+  expect((await readJson(other, journalKey)).personal.workouts).toEqual([])
+  await button(dialog(other), 'Keep editing').click()
   await expect(fieldset(other, 1).getByLabel('Exercise', { exact: true })).toHaveValue('Bicep curl')
   expect((await readJson(other, journalKey)).personal.workouts).toEqual([])
   expect((await readJson(other, sessionKey)).personal.sets).toHaveLength(2)
 
   await fieldset(other, 1).getByLabel('Reps', { exact: true }).fill('10')
   await fieldset(other, 1).getByLabel('Weight (lb)', { exact: true }).fill('0')
+  await markDone(dialog(other))
   await button(dialog(other), 'Finish workout').click()
   await expect(dialog(other)).toBeHidden()
   const saved = (await readJson(other, journalKey)).personal.workouts

@@ -23,7 +23,7 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       await expect(detail('Creatine monohydrate')).toHaveCSS('animation-name', animationName)
     })
 
-    test('a saved Demo set and an update show feedback on the edited row', async ({ page }) => {
+    test('Done on a Demo set shows feedback on that row, and an edit reopens it', async ({ page }) => {
       await page.addInitScript(() => {
         window.vibrations = []
         navigator.vibrate = duration => {
@@ -36,34 +36,31 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
       const editor = page.getByRole('dialog')
       await editor.getByRole('button', { name: 'Add set', exact: true }).click()
       const row = editor.getByRole('group', { name: 'Set 2', exact: true })
+      const done = row.getByRole('button', { name: /^Mark set 2 done$/ })
+      await expect(done).toBeDisabled()
       await row.getByLabel('Exercise', { exact: true }).fill('Synthetic row')
       await row.getByLabel('Reps', { exact: true }).fill('8')
       await row.getByLabel('Weight (lb)', { exact: true }).fill('40')
-      await editor.getByLabel('Workout name').focus()
+      await expect(editor.locator('.set-saved-wash')).toHaveCount(0)
+      await done.click()
 
       // The decorative wash stays mounted after its opacity animation ends.
-      await expect(editor.locator('.set-saved-wash')).toHaveCount(1)
-      const savedRow = editor.locator('fieldset').filter({ has: page.locator('.set-saved-wash') })
-      await expect(savedRow.getByLabel('Exercise', { exact: true })).toHaveValue('Synthetic row')
-      await expect(savedRow.getByRole('status')).toHaveText('Set saved')
-      await savedRow.getByLabel('Reps', { exact: true }).fill('9')
-      await editor.getByLabel('Workout name').focus()
-
-      expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10, 10])
-      const savedReps = await page.evaluate(() => (
-        JSON.parse(localStorage.getItem('atlas.os.react.session.v1')).sample.sets[1].reps
-      ))
-      expect(savedReps).toBe(9)
-
-      await savedRow.getByLabel('Reps', { exact: true }).fill('')
-      await editor.getByLabel('Workout name').focus()
-      await expect(row.getByRole('status')).toBeEmpty()
-      await expect(editor.locator('.set-saved-check')).toHaveCount(0)
-      expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10, 10])
-
-      await row.getByLabel('Reps', { exact: true }).fill('9')
-      await editor.getByLabel('Workout name').focus()
+      await expect(row.locator('.set-saved-wash')).toHaveCount(1)
       await expect(row.getByRole('status')).toHaveText('Set saved')
+      await expect(row.getByRole('button', { name: 'Set 2 done' })).toBeDisabled()
+      expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10])
+      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('atlas.os.react.session.v1')).sample.sets[1])
+      expect(await stored()).toMatchObject({ reps: 8, weight: 40, done: true })
+
+      // Editing a Done set reopens it until Done is tapped again.
+      await row.getByLabel('Reps', { exact: true }).fill('9')
+      await expect(row.getByRole('status')).toBeEmpty()
+      await expect(row.locator('.set-saved-check')).toHaveCount(0)
+      expect(await stored()).toMatchObject({ reps: 9, done: false })
+      await row.getByRole('button', { name: /^Mark set 2 done$/ }).click()
+      await expect(row.getByRole('status')).toHaveText('Set saved')
+      expect(await page.evaluate(() => window.vibrations)).toEqual(reducedMotion === 'reduce' ? [] : [10, 10])
+
       await page.evaluate(() => {
         const setItem = Storage.prototype.setItem
         Storage.prototype.setItem = function (key, value) {
@@ -72,7 +69,6 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
         }
       })
       await row.getByLabel('Reps', { exact: true }).fill('10')
-      await editor.getByLabel('Workout name').focus()
       await expect(editor.getByRole('alert')).toContainText('could not save')
       await expect(row.getByRole('status')).toBeEmpty()
       await expect(editor.locator('.set-saved-check')).toHaveCount(0)

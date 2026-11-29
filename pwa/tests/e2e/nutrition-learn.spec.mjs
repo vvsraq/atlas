@@ -35,7 +35,8 @@ test('browse Nutrition Learn and return to the food log', async ({ page }) => {
   await expect(page.getByText('Today’s Intake')).toBeVisible()
 })
 
-test('open a Nutrition topic and follow its Training link offline', async ({ page, context }) => {
+test('open a Nutrition topic and follow its Training link offline', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await page.goto('./#/nutrition/learn/post-workout')
   await expect(title(page, 'Eating after exercise')).toBeVisible()
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))

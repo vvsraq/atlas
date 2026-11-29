@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './fixtures.mjs'
+import { markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
@@ -53,6 +53,7 @@ test('a picked library suggestion counts in coverage after save', async ({ page 
   await expect(exercise).toHaveValue('Face pull')
   await editor.getByLabel('Reps', { exact: true }).first().fill('12')
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('20')
+  await markDone(editor)
   await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
 
@@ -75,7 +76,8 @@ test('the library fits a 320px-wide phone', async ({ page }) => {
   expect(detailOverflow).toBeLessThanOrEqual(1)
 })
 
-test('clear an empty filtered list, then follow a muscle group and reload the exercise offline', async ({ page, context }) => {
+test('clear an empty filtered list, then follow a muscle group and reload the exercise offline', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('./#/workouts')
   await page.getByRole('link', { name: 'Exercise Library', exact: true }).click()

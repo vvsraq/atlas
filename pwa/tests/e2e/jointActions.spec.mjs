@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './fixtures.mjs'
+import { markDone, test } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
@@ -37,6 +37,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await expect(coverage).toContainText('No tagged sets in finished workouts this week.')
   await nav(page, 'Workouts').click()
   await button(page, 'Resume workout').click()
+  await markDone(dialog(page))
   await button(dialog(page), 'Finish workout').click()
   await expect(dialog(page)).toBeHidden()
 
@@ -56,7 +57,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await workout.click()
   await button(dialog(page), 'Edit Workout').click()
   await dialog(page).getByLabel('Exercise', { exact: true }).nth(1).fill('Bicep curl')
-  await button(dialog(page), 'Finish workout').click()
+  await button(dialog(page), 'Save workout changes').click()
   await expect(dialog(page)).toBeHidden()
   await nav(page, 'Progress').click()
   await expect(button(coverage, 'Hip extension 1 set')).toBeVisible()
@@ -66,7 +67,7 @@ test('finished workout coverage lists its sets and updates after editing and rem
   await workout.click()
   await button(dialog(page), 'Edit Workout').click()
   await button(dialog(page), 'Remove set 2').click()
-  await button(dialog(page), 'Finish workout').click()
+  await button(dialog(page), 'Save workout changes').click()
   await expect(dialog(page)).toBeHidden()
   await nav(page, 'Progress').click()
   await page.reload()
@@ -115,11 +116,11 @@ test('a saved workout edit in another tab preserves a removed set and its update
   await editor.getByLabel('Exercise', { exact: true }).nth(1).fill('Bicep curl')
   await editor.getByLabel('Reps', { exact: true }).nth(1).fill('10')
   await editor.getByLabel('Weight (lb)', { exact: true }).nth(1).fill('15')
+  await markDone(editor)
   await button(editor, 'Finish workout').click()
   await expect(editor).toBeHidden()
 
   const other = await context.newPage()
-  await other.clock.setFixedTime(now)
   await other.goto('./#/workouts')
   const historyRow = tab => tab.getByRole('button', { name: /^Shared test workout/ })
   for (const tab of [page, other]) {
@@ -128,11 +129,11 @@ test('a saved workout edit in another tab preserves a removed set and its update
   }
 
   await button(dialog(other), 'Remove set 2').click()
-  await button(dialog(other), 'Finish workout').click()
+  await button(dialog(other), 'Save workout changes').click()
   await expect(dialog(other)).toBeHidden()
 
   await editor.getByLabel('Weight (lb)', { exact: true }).first().fill('65')
-  await button(editor, 'Finish workout').click()
+  await button(editor, 'Save workout changes').click()
   await expect(editor).toBeHidden()
   await page.reload()
   await historyRow(page).click()

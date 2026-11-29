@@ -113,6 +113,8 @@ export function validDraftSet({ exercise, reps, weight }: DraftSet) {
     weight !== null && Number.isFinite(weight) && weight >= 0 && weight <= 10000
 }
 
+// Done completes a set inside the resumable draft. Finish workout saves only Done sets to history,
+// once. Rows that are not Done are listed so the person can finish without them or keep editing.
 export function incompleteSets(draft: DraftWorkout) {
   return draft.sets.flatMap((set, index) => set.done && validDraftSet(set) ? [] :
     [`Set ${index + 1}${set.exercise.trim() ? ' · ' + set.exercise.trim() : ''}`])
@@ -165,9 +167,15 @@ function draft(value: unknown): DraftWorkout | null {
     if (set.weight !== null && (typeof set.weight !== 'number' || !Number.isFinite(set.weight) || set.weight < 0)) return null
     ids.add(set.id)
   }
-  return { ...workout, sets: workout.sets.map(({ rir, done, ...set }) => ({
-    ...set, ...(isRir(rir) ? { rir } : {}), ...(typeof done === 'boolean' ? { done } : {}),
-  })) }
+  // Drafts saved before 2.0 have no Done flags. In 1.6 every complete row was a logged set,
+  // so an upgraded draft keeps its complete rows marked Done and its unfinished rows open.
+  const legacy = workout.sets.every(set => !('done' in set))
+  return { ...workout, sets: workout.sets.map(({ rir, done, ...set }) => {
+    const next: DraftSet = { ...set, ...(isRir(rir) ? { rir } : {}) }
+    if (typeof done === 'boolean') next.done = done
+    else if (legacy && validDraftSet(next)) next.done = true
+    return next
+  }) }
 }
 
 export function loadSessions(storage: Pick<Storage, 'getItem'>): Sessions {
@@ -185,4 +193,9 @@ export function loadSessions(storage: Pick<Storage, 'getItem'>): Sessions {
 
 export function saveSessions(storage: Pick<Storage, 'setItem'>, sessions: Sessions) {
   storage.setItem(sessionKey, JSON.stringify(sessions))
+}
+
+// Finishing without the open rows keeps the Done sets in their original order.
+export function withoutIncompleteSets(draft: DraftWorkout): DraftWorkout {
+  return { ...draft, sets: draft.sets.filter(set => set.done && validDraftSet(set)) }
 }

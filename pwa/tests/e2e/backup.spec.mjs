@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { test } from './fixtures.mjs'
+import { markDone, test } from './fixtures.mjs'
 import { readFile } from 'node:fs/promises'
 
 const storageKey = 'atlas.os.react.v1'
@@ -28,6 +28,7 @@ async function fillJournal(page) {
   await dialog(page).getByLabel('Exercise', { exact: true }).fill('Test row')
   await dialog(page).getByLabel('Reps', { exact: true }).fill('8')
   await dialog(page).getByLabel('Weight (lb)', { exact: true }).fill('60')
+  await markDone(dialog(page))
   await button(dialog(page), 'Finish workout').click()
   await expect(page.getByRole('heading', { name: 'Workouts', exact: true })).toBeVisible()
   await addMeal(page, 'Backup test meal', '425')
@@ -35,7 +36,7 @@ async function fillJournal(page) {
 
 async function openBackup(page) {
   await page.getByRole('link', { name: 'Profile and settings' }).click()
-  await button(page, 'Back up and restore').click()
+  await button(page, 'Export or restore journal').click()
 }
 
 async function exportBackup(page) {

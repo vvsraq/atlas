@@ -47,7 +47,7 @@ export function MealForm({day,meal,onSave}:{day:string;meal?:Meal;onSave:(meal:M
   </form>
 }
 
-const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:null})
+const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:null,done:false})
 const amount=(value:string)=>{
   if(value.trim()==='')return 0
   const parsed=Number(value)
@@ -103,7 +103,8 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
   }
   const workoutDay = workout?.day ?? day
   const records = useMemo(
-    () => detailed && !onDraft ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
+    // Drafts preview PRs against finished history; the draft itself is never in history.
+    () => detailed ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
     [detailed, id, workoutDay, sets, history, onDraft],
   )
   return <form className="workout-logger" noValidate={Boolean(onFinish)} onInvalid={event => {
@@ -168,7 +169,7 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
         <label>Weight (lb)<input name={set.id+'-weight'} type="number" inputMode="decimal" min="0" max="10000" step=".01" defaultValue={set.weight??''} onChange={event=>changeSet(set.id,{weight:weightValue(event.target.value)})} required/></label>
         <label>Reps<input name={set.id+'-reps'} type="number" inputMode="numeric" min="1" max="1000" defaultValue={set.reps||undefined} onChange={event=>changeSet(set.id,{reps:amount(event.target.value)})} required/></label>
         {onDraft && (
-          <button type="button" className="text-button set-done" disabled={!ready || set.done} aria-label={set.done ? <Icon name="check" size={16} /> : 'Done'}
+          <button type="button" className="text-button set-done" disabled={!ready || set.done} aria-label={set.done ? `Set ${index + 1} done` : `Mark set ${index + 1} done`}
             onClick={event => {
               if (event.currentTarget.closest('fieldset')?.querySelector('input:invalid')) return
               const saved = changeSet(set.id, { done: true })

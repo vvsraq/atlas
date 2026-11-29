@@ -13,3 +13,13 @@ export const test = base.extend({
     await use(context)
   },
 })
+
+// 2.0: Done completes a set in the draft. Tap Done on every row that is ready before finishing.
+export async function markDone(scope) {
+  const buttons = scope.getByRole('button', { name: /^Mark set \d+ done$/ })
+  const count = await buttons.count()
+  for (let index = count - 1; index >= 0; index--) {
+    const button = buttons.nth(index)
+    if (await button.isEnabled()) await button.click()
+  }
+}

@@ -2,7 +2,7 @@ import { countRecordsInRange } from './workoutRecords'
 import { type nextPlannedWorkout } from './interfaceSettings'
 import { nutritionLearnHref } from './nutrition/topics'
 import { useMemo, useState } from 'react'
-import { dayDate, daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
+import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}

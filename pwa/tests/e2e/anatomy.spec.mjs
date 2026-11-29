@@ -97,7 +97,8 @@ test('a saved dumbbell bench press in Coverage links to its Anatomy detail', asy
   await expect(coverage).toBeVisible()
 })
 
-test('Anatomy detail hash routes and exercise links work offline', async ({ page, context }) => {
+test('Anatomy detail hash routes and exercise links work offline', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await page.goto('./')
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
   await context.setOffline(true)

@@ -54,7 +54,8 @@ test('search and filter splits and follow exercise and anatomy links', async ({ 
   await expect(title(page, 'Workouts')).toBeVisible()
 })
 
-test('search principles, browse effort and follow a related principle offline', async ({ page, context }) => {
+test('search principles, browse effort and follow a related principle offline', async ({ browserName, page, context }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit on Linux cannot reload through the service worker while offline; Chromium covers offline.')
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('./#/training/principles/intensity')
   await expect(title(page, 'Intensity')).toBeVisible()

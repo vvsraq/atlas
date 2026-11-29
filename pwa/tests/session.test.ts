@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadState, saveEntry, storageKey, type Workout } from '../src/data.ts'
 import {
-  activeSession, emptySessions, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey,
-  validateFinishedWorkout, type DraftWorkout,
+  activeSession, emptySessions, incompleteSets, loadSessions, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey,
+  validateFinishedWorkout, withoutIncompleteSets, type DraftWorkout,
 } from '../src/session.ts'
 
 const press: Workout = {
@@ -15,6 +15,8 @@ const press: Workout = {
     { id: 'row', exercise: 'Test row', reps: 8, weight: 60 },
   ],
 }
+
+const upgraded = (workout: Workout): DraftWorkout => ({ ...workout, sets: workout.sets.map(set => ({ ...set, done: true })) })
 
 function memory() {
   const items = new Map<string, string>()
@@ -48,7 +50,8 @@ test('an in-progress workout is stored apart from the journal', () => {
   assert.equal(journal.personal.workouts.length, 1)
   assert.equal(journal.personal.workouts[0].name, 'Test workout')
   assert.equal(journal.personal.meals[0].calories, 425)
-  assert.deepEqual(activeSession(loadSessions(storage), false), press)
+  // press has no Done flags, like a 1.6 draft, so its complete rows load as Done.
+  assert.deepEqual(activeSession(loadSessions(storage), false), upgraded(press))
   assert.equal(activeSession(loadSessions(storage), true), null)
   assert.equal(storage.getItem(sessionKey)?.includes('Test press'), true)
 })
@@ -57,14 +60,14 @@ test('demo and personal sessions stay separate and corrupt session data is ignor
   const storage = memory()
   const demo = { ...press, id: 'demo-workout', name: 'Demo session' }
   saveSessions(storage, { sample: demo, personal: press })
-  assert.deepEqual(loadSessions(storage), { sample: demo, personal: press })
+  assert.deepEqual(loadSessions(storage), { sample: upgraded(demo), personal: upgraded(press) })
 
   const raw = JSON.parse(storage.getItem(sessionKey) ?? '{}') as { sample: unknown; personal: Workout }
   raw.sample = { id: 'broken' }
   storage.setItem(sessionKey, JSON.stringify(raw))
   const loaded = loadSessions(storage)
   assert.equal(loaded.sample, null)
-  assert.deepEqual(loaded.personal, press)
+  assert.deepEqual(loaded.personal, upgraded(press))
 
   storage.setItem(sessionKey, '{')
   assert.deepEqual(loadSessions(storage), emptySessions())
@@ -109,7 +112,9 @@ test('a blank weight stays blank and an entered 0 stays 0', () => {
 })
 
 test('finishing a resumed workout records both sets once', () => {
-  assert.deepEqual(loggedSets({ ...press, sets: [...press.sets, { id: 'empty', exercise: '  ', reps: 0, weight: 0 }] }).map(set => set.id), ['press', 'row'])
+  const done = press.sets.map(set => ({ ...set, done: true }))
+  assert.deepEqual(loggedSets({ ...press, sets: [...done, { id: 'empty', exercise: '  ', reps: 0, weight: 0, done: false }] }).map(set => set.id), ['press', 'row'])
+  assert.deepEqual(loggedSets({ ...press, sets: [{ ...done[0], done: false }, done[1]] }).map(set => set.id), ['row'])
   const once = saveEntry([], press)
   const twice = saveEntry(once, { ...press, sets: press.sets })
   assert.equal(twice.length, 1)
@@ -147,4 +152,45 @@ test('finishing rejects incomplete workouts and accepts an explicit zero weight'
   assert.deepEqual(validateFinishedWorkout(draft), {
     workout: { ...draft, name: 'Test name', sets: [set] },
   })
+})
+
+test('a 1.6 draft without Done flags upgrades with its complete rows Done and open rows open', () => {
+  const storage = memory()
+  storage.setItem(sessionKey, JSON.stringify({ sample: null, personal: {
+    id: 'legacy', day: '2026-04-02', name: 'Synthetic 1.6 draft',
+    sets: [
+      { id: 'a', exercise: 'Bench press', reps: 8, weight: 135 },
+      { id: 'b', exercise: 'Bench press', reps: 0, weight: null },
+    ],
+  } }))
+  const draft = activeSession(loadSessions(storage), false)!
+  assert.deepEqual(draft.sets.map(set => set.done), [true, undefined])
+  assert.deepEqual(loggedSets(draft).map(set => set.id), ['a'])
+  assert.deepEqual(incompleteSets(draft), ['Set 2 · Bench press'])
+})
+
+test('a 2.0 draft keeps an unfinished complete-looking row open after reload', () => {
+  const storage = memory()
+  const draft: DraftWorkout = { id: 'new', day: '2026-04-02', name: 'Draft', sets: [
+    { id: 'a', exercise: 'Bench press', reps: 8, weight: 135, done: false },
+    { id: 'b', exercise: 'Seated row', reps: 10, weight: 0, done: true },
+  ] }
+  saveSessions(storage, putSession(emptySessions(), false, draft))
+  const loaded = activeSession(loadSessions(storage), false)!
+  assert.deepEqual(loaded.sets.map(set => set.done), [false, true])
+  const finished = withoutIncompleteSets(loaded)
+  assert.deepEqual(finished.sets.map(set => set.id), ['b'])
+  const result = validateFinishedWorkout(finished)
+  assert.ok('workout' in result)
+  assert.deepEqual(result.workout.sets, [{ id: 'b', exercise: 'Seated row', reps: 10, weight: 0 }])
+})
+
+test('Done is not stored in finished workouts and RIR blank stays absent while 0 is kept', () => {
+  const result = validateFinishedWorkout({ id: 'w', day: '2026-04-02', name: 'RIR', sets: [
+    { id: 'blank', exercise: 'Squat', reps: 5, weight: 225, done: true },
+    { id: 'zero', exercise: 'Squat', reps: 5, weight: 225, rir: 0, done: true },
+  ] })
+  assert.ok('workout' in result)
+  assert.deepEqual(result.workout.sets.map(set => 'rir' in set ? set.rir : 'blank'), ['blank', 0])
+  assert.ok(result.workout.sets.every(set => !('done' in set)))
 })

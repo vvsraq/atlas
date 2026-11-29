@@ -21,7 +21,7 @@ import {
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { Icon, Row, SectionTitle, type Glyph } from './scene'
-import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
+import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, withoutIncompleteSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 
 const tabs = [
@@ -41,7 +41,7 @@ const getRoute=()=>{
 }
 const link=(route:string)=>'#/'+route
 const build=import.meta.env.VITE_BUILD_ID || 'local'
-type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string}
+type Modal={kind:string; movement?:JointAction; meal?:Meal; workout?:Workout; title?:string; message?:string; logKey?:keyof DayLog; resumed?:boolean; exercise?:string; sets?:string[]}
 
 export function App() {
   const [state,setState]=useState(()=>loadState(localStorage))
@@ -282,7 +282,7 @@ export function App() {
       .workouts.some(item => item.id === stored.id)) {
       if (exercise) {
         const sets = stored.sets
-        const next = { id: uid(), exercise, reps: 0, weight: null }
+        const next = { id: uid(), exercise, reps: 0, weight: null, done: false }
         if (!writeSession(demo, { ...stored, sets: sets.length === 1 && !sets[0].exercise.trim()
           ? [{ ...next, id: sets[0].id }] : [...sets, next] })) return
       }
@@ -296,7 +296,7 @@ export function App() {
       id: uid(),
       day: draftDay,
       name: exercise ? exercise : demo ? 'Torso' : planned?.name ?? '',
-      sets: exercises.map(name => ({ id: uid(), exercise: name, reps: 0, weight: null })),
+      sets: exercises.map(name => ({ id: uid(), exercise: name, reps: 0, weight: null, done: false })),
     }
     if (writeSession(demo, draft)) setModal({ kind: 'session' })
   }
@@ -306,7 +306,7 @@ export function App() {
     else setModal({ kind: 'start-with-exercise', exercise })
   }
 
-  async function finishSession(id: string) {
+  async function finishSession(id: string, dropIncomplete = false) {
     if (finishing.current) return
     if (!navigator.locks) {
       setStorageError('This browser cannot safely finish a workout. Open Atlas on a supported browser.')
@@ -315,6 +315,7 @@ export function App() {
     finishing.current = true
     const demo = state.demo
     const key = demo ? 'sample' : 'personal'
+    let pendingIncomplete: string[] = []
     try {
       // The journal ID is the receipt. Check it and the persisted draft under the journal lock.
       const saved = await persist(latest => {
@@ -328,11 +329,17 @@ export function App() {
         }
         setSessions(file)
         const incomplete = incompleteSets(draft)
-        if (incomplete.length) {
-          setStorageError(`Complete or remove these sets before finishing: ${incomplete.join('; ')}.`)
+        const finished = dropIncomplete ? withoutIncompleteSets(draft) : draft
+        if (!withoutIncompleteSets(draft).sets.length) {
+          setStorageError('Tap Done on at least one set before finishing.')
           return
         }
-        const result = validateFinishedWorkout(draft)
+        if (incomplete.length && !dropIncomplete) {
+          // Never save rows that were not marked Done. Ask first instead.
+          pendingIncomplete = incomplete
+          return
+        }
+        const result = validateFinishedWorkout(finished)
         if ('error' in result) {
           setStorageError(result.error)
           return
@@ -346,6 +353,7 @@ export function App() {
         if (activeSession(file, demo)?.id === id) writeSessions(putSession(file, demo, null))
       })
       if (saved) go('workouts')
+      else if (pendingIncomplete.length) setModal({ kind: 'finish-incomplete', title: id, sets: pendingIncomplete })
     } finally {
       finishing.current = false
     }
@@ -451,6 +459,15 @@ export function App() {
         const draft=openSession
         if(!draft)return
         return {title:modal.resumed?'Resume workout':'Start workout',content:<><p className="sheet-copy">{formatDate(draft.day)}</p><WorkoutForm key={draft.id} day={draft.day} demo={state.demo} detailed={detailed} history={journal.workouts} workout={draft} onDraft={next=>writeSession(state.demo,next)} onDiscard={()=>setModal({kind:'discard-session'})} onFinish={id=>{void finishSession(id)}}/></>}
+      }
+      case 'finish-incomplete': return {
+        title: 'Finish without open sets?',
+        content: <>
+          <p className="sheet-copy">These sets are not marked Done. Finishing now leaves them out of history.</p>
+          <ul className="sheet-copy incomplete-sets">{(modal.sets ?? []).map(item => <li key={item}>{item}</li>)}</ul>
+          <button className="secondary" onClick={() => setModal({ kind: 'session', resumed: true })}>Keep editing</button>
+          <button className="primary" onClick={() => { void finishSession(modal.title!, true) }}>Finish without them</button>
+        </>,
       }
       case 'start-with-exercise': return {
         title: `Start a workout with ${modal.exercise}?`,

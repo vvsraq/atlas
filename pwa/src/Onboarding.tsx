@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { experienceLevels, modes, plannedWeek, themes, type InterfaceSettings } from './interfaceSettings'
 import { weekdays } from './training/splits'
 import { Icon, asset } from './scene'
+import { prHint } from './workoutRecords'
 
 const experienceNotes = ['Up to three exercises per planned workout.', 'Full exercise list in planned workouts.', 'Full exercise list in planned workouts.']
 const setupDefaults = 'Defaults: unknown experience (neutral guidance and full plans), Simple logging, System theme, and no scheduled days.'
@@ -138,6 +139,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
           {modes.map(mode => <option key={mode}>{mode}</option>)}
         </select></label>
         <p className="form-note">{modeNotes[modes.indexOf(settings.mode)]}</p>
+        {settings.mode === modes[1] && <p className="form-note">{prHint}</p>}
       </section>
       <section className="settings-group" aria-label="Training preferences">
         <h2>Training preferences</h2>
@@ -148,6 +150,14 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
         <p className="form-note">Just starting shortens planned workouts. Unknown experience uses neutral guidance and full plans.</p>
         <p className="form-note">Selected days mark planned workouts on Home.</p>
         <DayChoices days={settings.days} change={days => save({ days })} />
+      </section>
+      <section className="settings-group" aria-label="Where things are">
+        <h2>Where things are</h2>
+        <a className="settings-link" href="#/nutrition/learn">Nutrition → Learn <Icon name="right" size={16} /></a>
+        <a className="settings-link" href="#/progress">Progress → Joint Action Coverage <Icon name="right" size={16} /></a>
+        <a className="settings-link" href="#/training">Workouts → Training <Icon name="right" size={16} /></a>
+        <a className="settings-link" href="#/anatomy">Workouts → Anatomy <Icon name="right" size={16} /></a>
+        <p className="form-note">Nutrition and Progress are also at the top of every screen.</p>
       </section>
       <section className="settings-group" aria-label="Journal">
         <h2>Journal</h2>
