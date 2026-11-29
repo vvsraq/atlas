@@ -483,13 +483,6 @@ main { min-width: 0; }
   white-space: nowrap;
 }
 .workout-set { position: relative; }
-.set-saved-check {
-  position: absolute;
-  inset-block-start: 2px;
-  inset-inline-end: 9px;
-  color: var(--muted);
-  pointer-events: none;
-}
 .set-saved-wash {
   position: absolute;
   inset: 0;
@@ -717,7 +710,21 @@ button:disabled:is(.primary, .secondary) { background: transparent; color: var(-
 .logger-columns { grid-template-columns: 26px repeat(2, minmax(0, 1fr)) 48px; gap: 6px; }
 .logger-details { padding-inline-start: 32px; }
 .workout-logger .set-ready { border-color: var(--border); background: var(--raised); }
+.workout-logger :is([data-set-state="current"], [data-set-state="open"]):focus-within,
+.workout-logger:not(:has(:is([data-set-state="current"], [data-set-state="open"]):focus-within)) [data-set-state="current"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
 .set-done { color: var(--ink); }
+.set-completed-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--canvas);
+}
 .sheet .logger-columns input { font-size: 20px; font-weight: 750; padding-inline: 6px; }
 
 .friends-empty { display:grid; justify-items:center; gap:8px; margin-top:14px; padding:22px 18px; text-align:center; }

@@ -107,6 +107,7 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
     () => detailed ? personalRecords({ id, day: workoutDay, sets }, history) : undefined,
     [detailed, id, workoutDay, sets, history, onDraft],
   )
+  const nextSet = onDraft ? sets.find(set => !set.done) : undefined
   return <form className="workout-logger" noValidate={Boolean(onFinish)} onInvalid={event => {
     const field = event.target as HTMLInputElement
     setError(field.validationMessage)
@@ -130,18 +131,15 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
       const ready = validDraftSet(set)
+      const setState = set.done ? 'done' : set === nextSet ? 'current' : 'open'
       return <fieldset
         key={set.id+'-'+epoch}
         className={ready ? "workout-set set-ready" : "workout-set"}
+        data-set-state={onDraft ? setState : undefined}
       >
       <legend className="visually-hidden">Set {index+1}</legend>
       {onDraft && <span className="visually-hidden" role="status">{savedSet === set.id ? 'Set saved' : ''}</span>}
-      {savedSet === set.id && (
-        <>
-          <span className="set-saved-check" aria-hidden="true"><Icon name="check" size={15} /></span>
-          <span className="set-saved-wash" aria-hidden="true" />
-        </>
-      )}
+      {savedSet === set.id && <span className="set-saved-wash" aria-hidden="true" />}
       <div onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedSet(null)
       }}>
@@ -174,7 +172,11 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
               if (event.currentTarget.closest('fieldset')?.querySelector('input:invalid')) return
               const saved = changeSet(set.id, { done: true })
               if (saved?.sets.some(item => item.id === set.id && item.done)) acknowledgeSet(set.id)
-            }}>{set.done ? <Icon name="check" size={16} /> : 'Done'}</button>
+            }}>{set.done ? (
+              <span className={savedSet === set.id ? 'set-completed-mark set-saved-check' : 'set-completed-mark'} aria-hidden="true">
+                <Icon name="check" size={21} />
+              </span>
+            ) : 'Done'}</button>
         )}
       </div>
       {detailed && <div className="logger-details">
