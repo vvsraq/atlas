@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { finishSetupForLegacyTests, markDone, test } from './fixtures.mjs'
+import { navRole, finishSetupForLegacyTests, markDone, test } from './fixtures.mjs'
 
 const journalKey = 'atlas.os.react.v1'
 const sessionKey = 'atlas.os.react.session.v1'
@@ -205,7 +205,7 @@ test('default dates refresh on foreground and on start while a resumed draft kee
     const tab = await context.newPage()
     await tab.clock.setFixedTime(new Date('2026-03-08T04:59:00Z'))
     await openMyJournal(tab)
-    const nav = name => tab.getByRole('navigation').getByRole('link', { name, exact: true })
+    const nav = name => tab.getByRole('navigation').getByRole(navRole(name), { name, exact: true })
     const coverage = tab.getByRole('region', { name: 'Joint Action Coverage' })
     await nav('Progress').click()
     await expect(coverage).toContainText('Sun, Mar 1 – Sat, Mar 7')

@@ -3,7 +3,7 @@ import { markDone } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = page => page.getByRole('dialog')
-const settings = page => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'You' })
+const settings = page => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'You' })
 
 async function skipSetup(page) {
   await page.goto('./')
@@ -117,7 +117,7 @@ test('an existing journal skips onboarding and RIR survives reloads and Simple e
   await button(editor, 'Close').click()
   await settings(page).click()
   await page.getByLabel('Logging mode').selectOption('Detailed')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Home' }).click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'Home' }).click()
   await button(page, 'Resume workout').click()
   await expect(editor.getByText('PR', { exact: true })).toBeVisible()
   expect(await columns()).toEqual(simple)
@@ -134,7 +134,7 @@ test('an existing journal skips onboarding and RIR survives reloads and Simple e
   await settings(page).click()
   await page.getByLabel('Logging mode').selectOption('Simple')
   await page.getByLabel('Theme').selectOption('Dark')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Workouts' }).click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'Workouts' }).click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
   await expect(editor.getByText('PR', { exact: true })).toHaveCount(0)
   await expect(editor.getByText('2 reps left', { exact: true })).toHaveCount(0)
@@ -146,7 +146,7 @@ test('an existing journal skips onboarding and RIR survives reloads and Simple e
   await settings(page).click()
   await page.getByLabel('Logging mode').selectOption('Detailed')
   await page.reload()
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Workouts' }).click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'Workouts' }).click()
   await page.getByRole('button', { name: /^Synthetic record/ }).click()
   await expect(editor.getByText('2 reps left', { exact: true })).toBeVisible()
   await expect(editor.getByText(/9 reps/)).toBeVisible()
@@ -176,7 +176,7 @@ test('system theme follows the device, manual theme persists, and both maskable 
 test('Library disclosure and cross-links work in light mode, then add the exercise to a draft', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await skipSetup(page)
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Library' }).click()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'Library' }).click()
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill('face pull')
   await page.getByLabel('Equipment').selectOption('cable')
   const result = page.getByRole('link', { name: /^Face pull/ })

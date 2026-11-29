@@ -20,18 +20,15 @@ import {
   type Meal, type State, type Workout,
 } from './data'
 import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
-import { Icon, Row, SectionTitle, type Glyph } from './scene'
+import { Icon, Row, SectionTitle } from './scene'
 import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, withoutIncompleteSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
+import { BottomNav } from './BottomNav'
+import { Friends } from './Friends'
+import { tabForScreen, tabs } from './navigation'
 
-const tabs = [
-  {route:'',label:'Home',icon:'home'},
-  {route:'workouts',label:'Workouts',icon:'workouts'},
-  {route:'library',label:'Library',icon:'search'},
-  {route:'settings',label:'You',icon:'profile'},
-] as const
 const journalLinks = [{route:'nutrition',label:'Nutrition'},{route:'progress',label:'Progress'},{route:'alfred',label:'Alfred'}] as const
-const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training','settings'])
+const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training','settings','friends'])
 const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'')
   const screen=hash.split(/[/?]/)[0]
@@ -85,13 +82,13 @@ export function App() {
     const from = previousRoute.current
     previousRoute.current = route
     const returnToNutrition = current === 'nutrition' && from.startsWith('nutrition/learn')
-    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts', 'settings'].includes(current))) {
+    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts', 'settings', 'friends'].includes(current))) {
       mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
   }, [current, learning, route])
 
   const dashboard={day,setDay:setPickedDay,totals,goals,log,demo:state.demo}
-  const active = ['steps', 'calories'].includes(current) ? '' : ['anatomy', 'training'].includes(current) ? 'workouts' : current === 'profile' ? 'settings' : current
+  const active = tabForScreen(current)
   const action=(kind:string)=>{
     if(kind==='workout'){startOrResume();return}
     setModal({kind})
@@ -554,13 +551,14 @@ export function App() {
       {journalLinks.map(item => <a key={item.route} aria-current={current === item.route ? 'page' : undefined}
         href={link(item.route)} onClick={() => { if (item.route === 'alfred') setChatId('') }}>{item.label}</a>)}
     </nav>
-    <main ref={mainRef}>
+    <main id="screen" ref={mainRef}>
       {current==='' && <Home {...dashboard} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
         redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} switchJournal={() => action('mode')} />}
+      {current==='friends' && <Friends person={person} history={workoutHistory} today={state.demo ? demoDay : today} detailed={detailed}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
       {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Workouts</h1></div>
@@ -603,13 +601,7 @@ export function App() {
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
     </main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>
-    <nav className="bottom" aria-label="Main navigation">
-      {tabs.map(item=>{
-        const selected=active===item.route
-        const variant:Glyph=selected&&['home','nutrition','alfred'].includes(item.icon)?item.icon+'Filled' as Glyph:item.icon
-        return <a key={item.route} href={link(item.route)} aria-current={selected?'page':undefined}><Icon name={variant} size={20}/><span>{item.label}</span></a>
-      })}
-    </nav>
+    <BottomNav tabs={tabs} active={active} go={go} target="screen"/>
     {notice && <div className="toast" role="status">{notice}</div>}
     {!sheet&&storageError&&<div className="toast error" role="alert">{storageError}</div>}
     {sheet && <Sheet key={modal!.kind} title={sheet.title} close={close}>{storageError&&<p className="error" role="alert">{storageError}</p>}{sheet.content}</Sheet>}

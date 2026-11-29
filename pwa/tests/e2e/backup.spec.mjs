@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test'
-import { markDone, test } from './fixtures.mjs'
+import { navRole, markDone, test } from './fixtures.mjs'
 import { readFile } from 'node:fs/promises'
 
 const storageKey = 'atlas.os.react.v1'
 const dialog = page => page.getByRole('dialog')
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
-const nav = (page, name) => page.getByRole('navigation').getByRole('link', { name, exact: true })
+const nav = (page, name) => page.getByRole('navigation').getByRole(navRole(name), { name, exact: true })
 const snapshot = page => page.evaluate(key => localStorage.getItem(key), storageKey)
 
 async function addMeal(page, name, calories) {
