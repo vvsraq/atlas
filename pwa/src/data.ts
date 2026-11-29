@@ -1,27 +1,35 @@
+import type { MealSlot } from './nutrition/diary.ts'
+import type { Micros } from './nutrition/micronutrients.ts'
+import type { BodyProfile, TargetOverrides } from './nutrition/targets.ts'
 export const demoDay = '2025-11-25'
 export const storageKey = 'atlas.os.react.v1'
 export const nutrients = ['calories', 'protein', 'carbs', 'fat'] as const
 export type Nutrient = typeof nutrients[number]
 export type Totals = Record<Nutrient, number>
 export type Goals = Totals & {steps: number; sleep: number; water: number}
-export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string}
+// 2.5 adds optional slot, micros and source. Older entries have none and still load unchanged.
+export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string; slot?: MealSlot; micros?: Micros; source?: 'barcode'}
 export type SetRecord = {id: string; exercise: string; reps: number; weight: number; rir?: number}
 export type Workout = {id: string; day: string; name: string; sets: SetRecord[]}
-export type DayLog = {steps?: number; sleep?: number; water?: number}
+export type DayLog = {steps?: number; sleep?: number; water?: number; burned?: number}
 export type Chat = {id: string; prompt: string; response: string; time: string}
 export type Journal = {meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]}
 export type Profile = {name: string; handle: string; bio: string; photo?: string}
 export type State = {
   demo: boolean; sample: Journal; personal: Journal; profile: Profile;
   goals: Goals; sampleGoals?: Goals; sampleProfile?: Profile; reminders: boolean; preference: string
+  // 2.5: optional body measurements and edited targets. Unset until the user enters them.
+  body?: BodyProfile; targetOverrides?: TargetOverrides
 }
 
 export const demoGoals: Goals = {steps:20000, calories:2800, protein:180, carbs:320, fat:70, sleep:9, water:1.5}
+// Synthetic measurements used only by the Demo journal for vitamin and mineral reference values.
+export const demoBody: BodyProfile = {units:'imperial', heightCm:178, weightKg:80, age:30, sex:'male', activity:'moderate', goal:'maintain'}
 export const demoProfile: Profile = {name:'Andy', handle:'@demo.fit', bio:'Demo profile', photo:'avatar.webp'}
 export const sampleMeals: Meal[] = [
-  {id:'sample-breakfast', day:demoDay, name:'Breakfast', calories:620, protein:42, carbs:78, fat:17, photo:'breakfast.webp'},
-  {id:'sample-lunch', day:demoDay, name:'Lunch', calories:860, protein:57, carbs:118, fat:22, photo:'lunch.webp'},
-  {id:'sample-dinner', day:demoDay, name:'Dinner', calories:860, protein:66, carbs:94, fat:21, photo:'dinner.webp'},
+  {id:'sample-breakfast', day:demoDay, name:'Breakfast', calories:620, protein:42, carbs:78, fat:17, photo:'breakfast.webp', slot:'breakfast', micros:{calcium:420, iron:6.5, vitaminC:38, potassium:980, sodium:610, fiber:9}},
+  {id:'sample-lunch', day:demoDay, name:'Lunch', calories:860, protein:57, carbs:118, fat:22, photo:'lunch.webp', slot:'lunch', micros:{calcium:260, iron:5.1, vitaminC:62, potassium:1350, sodium:940, fiber:11}},
+  {id:'sample-dinner', day:demoDay, name:'Dinner', calories:860, protein:66, carbs:94, fat:21, photo:'dinner.webp', slot:'dinner', micros:{calcium:180, iron:4.4, vitaminC:24, vitaminD:5.2, potassium:1560, sodium:820, fiber:8}},
 ]
 export const sampleChats: Chat[] = [
   {id:'chat-1', prompt:'Workout plan (Torso focus)', time:'Today, 9:14 PM', response:'Demo conversation. The sample dashboard shows Torso as the planned session.'},
@@ -35,7 +43,7 @@ export function emptyJournal(): Journal {
 export function initialState(): State {
   return {
     demo:true,
-    sample:{...emptyJournal(), meals:sampleMeals, days:{[demoDay]:{steps:12480}}, chats:sampleChats},
+    sample:{...emptyJournal(), meals:sampleMeals, days:{[demoDay]:{steps:12480, burned:2340}}, chats:sampleChats},
     personal:emptyJournal(),
     profile:{name:'', handle:'', bio:''},
     goals:{steps:0, calories:0, protein:0, carbs:0, fat:0, sleep:0, water:0},

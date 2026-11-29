@@ -1,6 +1,9 @@
 import { appName } from './brand.ts'
 import { isRir } from './workoutRecords.ts'
 import { nutrients, type State } from './data.ts'
+import { isSlot } from './nutrition/diary.ts'
+import { microKeys } from './nutrition/micronutrients.ts'
+import { validBody, validOverrides } from './nutrition/targets.ts'
 
 const format = 'atlas-os-backup'
 const version = 1
@@ -46,7 +49,9 @@ function journal(value: unknown) {
   if (!record(value) || !record(value.days)) return false
   const meals = items(value.meals, meal => (
     dayKey(meal.day) && nonBlank(meal.name) && nutrients.every(key => absentOrAmount(meal[key])) &&
-    (meal.photo === undefined || (typeof meal.photo === 'string' && ['breakfast.webp', 'lunch.webp', 'dinner.webp'].includes(meal.photo)))
+    (meal.photo === undefined || (typeof meal.photo === 'string' && ['breakfast.webp', 'lunch.webp', 'dinner.webp'].includes(meal.photo))) &&
+    (meal.slot === undefined || isSlot(meal.slot)) && (meal.source === undefined || meal.source === 'barcode') &&
+    (meal.micros === undefined || (record(meal.micros) && Object.entries(meal.micros).every(([key, value]) => (microKeys as string[]).includes(key) && amount(value))))
   ))
   const workouts = items(value.workouts, workout => (
     dayKey(workout.day) && nonBlank(workout.name) && Array.isArray(workout.sets) &&
@@ -56,7 +61,7 @@ function journal(value: unknown) {
     ))
   ))
   const days = Object.entries(value.days).every(([date, entry]) => (
-    dayKey(date) && record(entry) && ['steps', 'sleep', 'water'].every(key => absentOrAmount(entry[key]))
+    dayKey(date) && record(entry) && ['steps', 'sleep', 'water', 'burned'].every(key => absentOrAmount(entry[key]))
   ))
   const chats = items(value.chats, chat => text(chat.prompt) && text(chat.response) && text(chat.time))
   return meals && workouts && days && chats
@@ -67,7 +72,9 @@ function validState(value: unknown): value is State {
     text(value.preference) && journal(value.personal) && journal(value.sample) &&
     profile(value.profile) && goals(value.goals) &&
     (value.sampleProfile === undefined || profile(value.sampleProfile)) &&
-    (value.sampleGoals === undefined || goals(value.sampleGoals))
+    (value.sampleGoals === undefined || goals(value.sampleGoals)) &&
+    (value.body === undefined || validBody(value.body)) &&
+    (value.targetOverrides === undefined || validOverrides(value.targetOverrides))
 }
 
 export function encodeBackup(state: State) {

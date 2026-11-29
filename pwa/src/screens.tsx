@@ -5,11 +5,13 @@ import { useMemo, useState } from 'react'
 import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
 import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
 import { appName } from './brand'
+import { DiaryMeals, EnergyPanel, MacroBars, MicroPanel } from './Diary'
+import type { MealSlot } from './nutrition/diary'
+import type { EffectiveTargets } from './nutrition/targets'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
 type HomeProps = Dashboard & {empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
 const complete = (yes:boolean) => <Icon name={yes?'checkCircle':'circle'} size={16}/>
-const ratio = (value:number, goal:number, unit='') => fmt(value)+(goal?' / '+fmt(goal):'')+(unit?' '+unit:'')
 export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
   const sessionName=session?.name.trim()||'Workout'
   const sessionDetail=session?.logged?session.logged+' set'+(session.logged===1?'':'s')+' logged':'No sets logged yet'
@@ -88,8 +90,9 @@ export function Home({day,setDay,totals,goals,log,demo,empty,history,detailed,pl
   </div>
 }
 
-export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,openTotals,openScanner}:Dashboard & {
-  meals:Meal[]; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void; openScanner:()=>void
+export function Nutrition({day,setDay,totals,goals,meals,targets,burned,go,openMeals,openMeal,openTotals,openScanner,openTargets,addToSlot}:Dashboard & {
+  meals:Meal[]; targets:EffectiveTargets; burned?:number; go:(route:string)=>void; openMeals:()=>void; openMeal:(meal:Meal)=>void; openTotals:()=>void; openScanner:()=>void
+  openTargets:()=>void; addToSlot:(slot:MealSlot)=>void
 }) {
   return <div className="nutrition screen">
     <div className="screen-heading nutrition-heading">
@@ -106,17 +109,10 @@ export function Nutrition({day,setDay,totals,goals,meals,go,openMeals,openMeal,o
     <button className="panel intake" onClick={()=>go('calories')}><span><small>Today’s Intake</small><strong>{fmt(totals.calories)} kcal</strong>{goals.calories>0 && <span>/ {fmt(goals.calories)} kcal</span>}</span>
       <Ring value={percent(totals.calories,goals.calories)} size={60} stroke={6}><b>{goals.calories>0?percent(totals.calories,goals.calories)+'%':<Icon name="nutrition"/>}</b></Ring>
     </button>
-    <Macros totals={totals} goals={goals} open={openTotals}/>
-    <section className="panel list meals"><SectionTitle title="Meals" onClick={openMeals}/>
-      {meals.length ? meals.map(meal=><button key={meal.id} className="meal" onClick={()=>openMeal(meal)}>
-        {meal.photo ? <img src={asset(meal.photo)} alt=""/> : <span className="meal-placeholder"><Icon name="nutrition" size={23}/></span>}
-        <span className="meal-text"><strong>{meal.name}</strong>{meal.calories!==undefined && <span>{fmt(meal.calories)} kcal</span>}
-        {macros.some(({key})=>meal[key]!==undefined) && <small>{macros.filter(({key})=>meal[key]!==undefined).map(({key})=>key==='fat'?'F '+fmt(meal[key]!)+' g':key[0].toUpperCase()+' '+fmt(meal[key]!)+' g').join(' • ')}</small>}</span><Icon name="right" size={18}/>
-      </button>) : <div className="empty">No meals logged for this day. <button className="text-button" onClick={openMeals}>Log Meal</button></div>}
-    </section>
-    <section className="panel list overview"><SectionTitle title="Daily Overview" onClick={openTotals}/>
-      {[{key:'calories',title:'Calories'} as const,...macros].map(({key,title})=><Row key={key} icon={key} label={`${title} (${ratio(totals[key],goals[key],key==='calories'?'kcal':'g')})`} end={<Ring value={percent(totals[key],goals[key])} size={15} stroke={2}/>} onClick={openTotals}/>)}
-    </section>
+    <EnergyPanel totals={totals} targets={targets} burned={burned} openTargets={openTargets}/>
+    <MacroBars totals={totals} targets={targets} open={openTotals}/>
+    <DiaryMeals meals={meals} openMeals={openMeals} openMeal={openMeal} add={addToSlot}/>
+    <MicroPanel meals={meals} targets={targets} openTargets={openTargets}/>
   </div>
 }
 
