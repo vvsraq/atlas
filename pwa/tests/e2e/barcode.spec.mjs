@@ -112,9 +112,13 @@ for (const { width, theme, mode, code } of [
     const requests = await mockLookup(page)
     await mockCamera(page, { code, mode })
     await page.goto('./#/nutrition')
+    if (width === 320) {
+      await page.addStyleTag({ content: ':root,body,button,input{font-family:"DejaVu Sans",sans-serif !important}' })
+    }
     await button(page, 'Demo data').click()
     await button(page.getByRole('dialog'), 'Open My Journal').click()
     await button(page, 'Tue 25').click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await button(page, 'Scan').click()
 
     const sheet = scanner(page)

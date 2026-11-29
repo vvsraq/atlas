@@ -466,8 +466,8 @@ main { min-width: 0; }
   font-weight: normal;
 }
 
-.nutrition-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.nutrition-heading-actions { display: flex; align-items: center; gap: 4px; }
+.nutrition-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.nutrition-heading-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .nutrition-learn-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
 .barcode-scanner, .barcode-camera { display: grid; gap: 10px; }
 .barcode-scanner .form-note a { color: var(--ink); text-decoration: underline; }
