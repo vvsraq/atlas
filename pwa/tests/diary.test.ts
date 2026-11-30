@@ -5,49 +5,43 @@ import { demoDay, initialState, loadState, storageKey, type Meal } from '../src/
 import { barPercent, energySummary, groupBySlot, slotForTime, slotOf } from '../src/nutrition/diary.ts'
 import { fromGrams, microTotals, scaleMicros } from '../src/nutrition/micronutrients.ts'
 import { parseBarcodeProduct } from '../src/nutrition/barcodes.ts'
-import { activeGoals, calculateTargets, effectiveTargets, validBody, validOverrides, type BodyProfile } from '../src/nutrition/targets.ts'
+import { activeGoals, effectiveTargets, gramsFromShown, macroEnergy, servingsForGoal, spanTarget, validBody, validOverrides, validPlan, type BodyProfile, type MacroPlan } from '../src/nutrition/targets.ts'
 
 const body: BodyProfile = { units: 'metric', heightCm: 180, weightKg: 80, age: 30, sex: 'male', activity: 'moderate' }
 const noGoals = { calories: 0, protein: 0, carbs: 0, fat: 0 }
 
-test('Mifflin-St Jeor targets follow the activity factor and goal', () => {
-  // 10*80 + 6.25*180 - 5*30 + 5 = 1780 resting; x 1.55 = 2759
-  const maintain = calculateTargets(body)!
-  assert.equal(maintain.bmr, 1780)
-  assert.equal(maintain.maintenance, 2760)
-  assert.equal(maintain.calories, 2760)
-  assert.equal(maintain.protein, 128)
-  assert.equal(maintain.fat, 77)
-  assert.equal(maintain.carbs, Math.round((2760 - 128 * 4 - 77 * 9) / 4))
-  assert.equal(calculateTargets({ ...body, goal: 'lose' })!.calories, 2260)
-  assert.equal(calculateTargets({ ...body, goal: 'gain' })!.calories, 3060)
-  const female = calculateTargets({ ...body, sex: 'female', heightCm: 165, weightKg: 60, age: 40, activity: 'sedentary', goal: 'lose' })!
-  assert.equal(female.bmr, 1270)
-  assert.equal(female.calories, 1200, 'never below the 1,200 kcal floor')
-})
-
-test('targets stay unset without valid measurements and reject out-of-range values', () => {
-  assert.equal(calculateTargets(undefined), undefined)
-  assert.equal(calculateTargets({ ...body, age: 5 }), undefined)
-  assert.equal(calculateTargets({ ...body, weightKg: Number.NaN }), undefined)
+test('body measurements do not create calorie or macro targets', () => {
   assert.equal(validBody({ ...body, sex: 'other' }), false)
   const targets = effectiveTargets(noGoals, undefined, undefined)
   assert.equal(targets.calories, undefined)
+  assert.equal(targets.protein, undefined)
   assert.deepEqual(targets.micros, {})
+  assert.equal(targets.source.calories, 'unset')
   assert.deepEqual(activeGoals({ steps: 5, sleep: 0, water: 0, ...noGoals }, targets).calories, 0)
+  const withBody = effectiveTargets(noGoals)
+  assert.equal(withBody.calories, undefined)
+  assert.equal(withBody.micros.iron, undefined)
 })
 
-test('an edited target wins over a typed goal, which wins over the estimate', () => {
-  const targets = effectiveTargets({ ...noGoals, protein: 150, fat: 70 }, body, { calories: 2500, fat: 60, micros: { calcium: 1000 } })
-  assert.deepEqual([targets.calories, targets.protein, targets.fat], [2500, 150, 60])
-  assert.equal(targets.source.calories, 'edited')
+test('typed goals and overrides are the only targets, including a saved range', () => {
+  const plan: MacroPlan = { weightKg: 64, protein: { mode: 'range', basis: 'perKg', low: 120, high: 160 } }
+  const targets = effectiveTargets({ ...noGoals, protein: 150, fat: 70 }, { calories: 2500, fat: 60, micros: { calcium: 1000 } }, plan)
+  assert.deepEqual([targets.calories, targets.protein, targets.fat, targets.carbs], [2500, 160, 60, undefined])
   assert.equal(targets.source.protein, 'goal')
-  assert.equal(targets.source.carbs, 'calculated')
+  assert.equal(targets.source.calories, 'edited')
   assert.equal(targets.micros.calcium, 1000)
-  assert.equal(targets.micros.iron, 18)
+  assert.equal(targets.micros.iron, undefined)
+  assert.equal(spanTarget(plan.protein), 160)
+  assert.equal(Math.round(gramsFromShown('perKg', 64, 2.5)!), 160)
+  assert.deepEqual(macroEnergy({ protein: 150, carbs: 200, fat: 60 }), { protein: 600, carbs: 800, fat: 540, total: 1940 })
+  assert.equal(Number(servingsForGoal(10, 150)!.toFixed(2)), 15)
+  assert.equal(servingsForGoal(10, undefined), undefined)
   assert.equal(validOverrides({ calories: 0 }), false)
   assert.equal(validOverrides({ micros: { nope: 1 } }), false)
   assert.equal(validOverrides({ calories: 2000, micros: { iron: 8 } }), true)
+  assert.equal(validPlan(plan), true)
+  assert.equal(validPlan({ calories: { mode: 'exact', basis: 'perKg', exact: 10 } }), false)
+  assert.equal(validPlan({ protein: { mode: 'range', basis: 'g', low: 80, high: 40 } }), false)
 })
 
 test('legacy entries land in a meal group by name, otherwise Snacks, and groups sum their entries', () => {

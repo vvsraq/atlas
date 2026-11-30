@@ -4,7 +4,7 @@ import { type nextPlannedWorkout } from './interfaceSettings'
 import { nutritionLearnHref } from './nutrition/topics'
 import { useMemo, useState } from 'react'
 import { daysOfWeek, demoDay, formatDate, formatNumber as fmt, percent, shiftDay, type DayLog, type Goals, type Meal, type Profile as Person, type Totals, type Workout } from './data'
-import { asset, Calendar, Icon, Macros, macros, Metric, Ring, Row, SectionTitle } from './scene'
+import { asset, Calendar, Icon, macros, Ring, Row, SectionTitle } from './scene'
 import { appName } from './brand'
 import { HydrationPanel } from './Hydration'
 import { waterLabel, type HydrationSummary } from './nutrition/hydration'
@@ -14,7 +14,11 @@ import type { EffectiveTargets } from './nutrition/targets'
 
 export type Dashboard = {day:string; setDay:(day:string)=>void; totals:Totals; goals:Goals; log:DayLog; demo:boolean}
 type HomeProps = Dashboard & {hydration:HydrationSummary; empty:boolean; history:Workout[]; detailed:boolean; plan:ReturnType<typeof nextPlannedWorkout>; plannedDays:number[]; workoutDone:boolean; session:{name:string; logged:number}|null; go:(route:string)=>void; action:(key:string)=>void}
-export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action}:HomeProps) {
+const mealsLogged = (totals: Totals) => totals.calories > 0 || totals.protein > 0 || totals.carbs > 0 || totals.fat > 0
+
+export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,detailed,plan,plannedDays,workoutDone,session,go,action,weightKg,cardioMinutes,cardioLogged,cardioGoal,sleepAverageHours,sleepQuality}:HomeProps & {
+  weightKg?: number; cardioMinutes: number; cardioLogged: boolean; cardioGoal?: number; sleepAverageHours?: number; sleepQuality?: number
+}) {
   const { targetMl, totalMl, estimated, hasEntries, unit } = hydration
   const waterGoalMet = Boolean(targetMl && totalMl >= targetMl)
   const sessionName=session?.name.trim()||'Workout'
@@ -39,29 +43,55 @@ export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,d
     <div className="screen-heading"><h1>Home</h1><p>{formatDate(day)} · {detailed ? 'Expert' : 'Beginner'}</p></div>
     <Calendar day={day} change={setDay} showPlan plannedDays={plannedDays} />
     <section className="panel training home-next">
-      <p className="eyebrow">{session ? 'Workout open' : first ? 'Start here' : 'Up next'}</p>
-      <h2 className={first ? undefined : "next-session-name"}>{session ? sessionName : first ? 'Log your first workout' : plan?.name ?? (demo && day === demoDay ? 'Torso' : 'Workout')}</h2>
-      <p className="form-note">{session ? sessionDetail : first ? 'Add moves as you go, or pick a plan.'
-        : plan?.exercises.length ? `${plan.exercises.length} moves` : demo && day === demoDay ? 'Back · Shoulders · Chest' : 'Add exercises and log your sets.'}</p>
-      <button className="primary" type="button" onClick={() => action('workout')}>
-        {session ? 'Resume workout' : 'Start workout'}
+      <p className="eyebrow">Training</p>
+      <h2 className={first ? undefined : "next-session-name"}>{session ? sessionName : first ? 'Select workout' : plan?.name ?? (demo && day === demoDay ? 'Torso' : 'Select workout')}</h2>
+      <p className="form-note">{session ? sessionDetail : first ? 'No workout logged.'
+        : plan?.exercises.length ? `${plan.exercises.length} moves` : demo && day === demoDay ? 'Back · Shoulders · Chest' : 'No workout logged.'}</p>
+      <button className="primary" type="button" aria-label={session ? 'Resume workout' : 'Start workout'} onClick={() => action('workout')}>
+        {session ? 'Resume workout' : 'Select workout'}
       </button>
       {first && <a className="secondary" href="#/training/splits">Pick a plan</a>}
     </section>
-    <button className="panel home-steps" onClick={() => go('steps')}>
-      <span><small>Steps</small><strong><AnimatedNumber value={log.steps ?? 0} /></strong>
-        <span>{goals.steps ? `/ ${fmt(goals.steps)}` : 'Logged on this day'}</span></span>
-      <Ring size={80} stroke={5} value={percent(log.steps ?? 0, goals.steps)}><Icon name="walk" size={24} /></Ring>
-    </button>
-    <div className="grid two home-metrics">
-      <Metric name="Calories" icon="calories" value={totals.calories} target={goals.calories} onClick={() => go('calories')} large />
-      {detailed ? <button className="panel home-water" onClick={() => action('water')}>
-        <small>Water</small><strong>{waterLabel(totalMl, unit)}</strong>
-        <Ring size={32} stroke={3} value={percent(totalMl, targetMl ?? 0)} />
-      </button> : <Metric name="Protein" icon="protein" value={totals.protein} target={goals.protein}
-        unit="g" onClick={() => go('nutrition')} />}
+    <div className="home-board">
+      <button type="button" className="panel home-tile metric" onClick={() => go('calories')}>
+        <span className="tile-label">Calories {mealsLogged(totals) ? null : <em>No log</em>}</span>
+        <span className="metric-text"><strong><AnimatedNumber value={totals.calories} /></strong></span>
+        <small>{goals.calories > 0 ? `/ ${fmt(goals.calories)} kcal` : 'kcal logged'}</small>
+      </button>
+      <button type="button" className="panel home-tile" onClick={() => go('nutrition')}>
+        <span className="tile-label">Macros {mealsLogged(totals) ? null : <em>No log</em>}</span>
+        {(['protein', 'carbs', 'fat'] as const).map(key => <span key={key} className="macro-line">
+          <b>{key}</b><span>{fmt(totals[key])}{goals[key] > 0 ? ` / ${fmt(goals[key])} g` : ' g'}</span>
+        </span>)}
+      </button>
+      <div className="panel home-tile metric">
+        <span className="tile-label">Bodyweight {weightKg === undefined && <em>No log</em>}</span>
+        <span className="metric-text"><strong>{weightKg === undefined ? '—' : fmt(weightKg)}</strong></span>
+        <small>{weightKg === undefined ? 'kg' : 'kg'}</small>
+        <button type="button" className="text-button" onClick={() => action('weight')}>Log weight</button>
+      </div>
+      <div className="panel home-tile metric">
+        <button type="button" className="tile-open" onClick={() => go('steps')}>
+          <span className="tile-label">Steps {log.steps === undefined && <em>No log</em>}</span>
+          <span className="metric-text"><strong><AnimatedNumber value={log.steps ?? 0} /></strong></span>
+          {goals.steps > 0 && <span className="chip">{(log.steps ?? 0) >= goals.steps ? 'Goal hit' : percent(log.steps ?? 0, goals.steps) + '%'}</span>}
+        </button>
+        <button type="button" className="text-button" onClick={() => action('steps')}>Log steps</button>
+      </div>
+      <div className="panel home-tile metric">
+        <span className="tile-label">Cardio {!cardioLogged && <em>No log</em>}</span>
+        <span className="metric-text"><strong>{cardioLogged ? cardioMinutes : '—'}</strong></span>
+        <small>{cardioGoal ? `${cardioMinutes} of ${fmt(cardioGoal)} min this week` : 'min this week'}</small>
+        <button type="button" className="text-button" onClick={() => action('cardio')}>Log cardio</button>
+      </div>
+      <div className="panel home-tile metric">
+        <span className="tile-label">Sleep {log.sleep === undefined && <em>No log</em>}</span>
+        <span className="metric-text"><strong>{log.sleep === undefined ? '—' : fmt(log.sleep) + 'h'}</strong></span>
+        <small>{sleepQuality ? `Quality ${sleepQuality}/5` : 'No quality logged'}{sleepAverageHours !== undefined ? ` · 7-day average ${fmt(Number(sleepAverageHours.toFixed(1)))}h` : ''}</small>
+        <button type="button" className="text-button" onClick={() => action('sleep')}>Log sleep</button>
+      </div>
     </div>
-    {detailed && <Macros totals={totals} goals={goals} open={() => go('nutrition')} />}
+    <a className="alfred-fab" href="#/alfred">Alfred</a>
     {empty ? (
       <section className="panel home-journal">
         <h2>Your journal</h2>

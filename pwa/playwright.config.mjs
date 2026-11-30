@@ -19,12 +19,12 @@ export default defineConfig({
     // Reduce Motion on, in both engines, for the flows that animate.
     {
       name: 'chromium-reduced-motion',
-      testMatch: /(motion|interface|release|navbar|diary|nutrition26|v3)\.spec\.mjs/,
+      testMatch: /(motion|interface|release|navbar|diary|nutrition26|v3|tracked)\.spec\.mjs/,
       use: { browserName: 'chromium', reducedMotion: 'reduce', launchOptions: executablePath ? { executablePath } : undefined },
     },
     {
       name: 'webkit-reduced-motion',
-      testMatch: /(motion|interface|release|navbar|diary|nutrition26|v3)\.spec\.mjs/,
+      testMatch: /(motion|interface|release|navbar|diary|nutrition26|v3|tracked)\.spec\.mjs/,
       use: { ...devices['iPhone 13'], browserName: 'webkit', reducedMotion: 'reduce' },
     },
   ],

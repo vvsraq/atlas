@@ -1,7 +1,7 @@
 import { parseRir, personalRecords, prHint } from './workoutRecords'
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
+import { nutrients, uid, type FavoriteFood, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
 import { MuscleDiagram } from './MuscleDiagram'
 import { exerciseByName, suggestExercises } from './exercises/query'
@@ -9,7 +9,6 @@ import { Icon } from './scene'
 import { fromWaterMl, toWaterMl, type HydrationSummary } from './nutrition/hydration'
 import { mealSlots, slotForTime, slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs, microGroups, type Micros } from './nutrition/micronutrients'
-import { activityLabels, activityLevels, calculateTargets, cmPerInch, goalChoices, goalLabels as bodyGoalLabels, lbPerKg, limits, macroKeys, sexLabels, sexes, validBody, type Activity, type BodyProfile, type GoalChoice, type Sex, type TargetOverrides, type UnitSystem } from './nutrition/targets'
 import { sameDraft, validDraftSet, validTempo, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
@@ -40,10 +39,19 @@ const submit=(event:FormEvent<HTMLFormElement>) => {
 }
 const nutrientLabels={calories:'Calories (kcal)',protein:'Protein (g)',carbs:'Carbs (g)',fat:'Fats (g)'}
 export const goalLabels={...nutrientLabels,steps:'Steps',sleep:'Sleep (hours)'}
-export function MealForm({day,meal,slot,onSave}:{day:string;meal?:Meal;slot?:MealSlot;onSave:(meal:Meal)=>void}) {
+export function MealForm({day,meal,slot,recent=[],favorites=[],onSave,onFavorite}:{day:string;meal?:Meal;slot?:MealSlot;recent?:Meal[];favorites?:FavoriteFood[];onSave:(meal:Meal)=>void;onFavorite?:(meal:Meal,on:boolean)=>void}) {
   const [error,setError]=useState('')
   const [id]=useState(()=>meal?.id??uid())
   const [initialSlot]=useState(()=>meal?slotOf(meal):slot??slotForTime())
+  const favoriteNames=new Set(favorites.map(item=>item.name.trim().toLowerCase()))
+  const relog=(source:Meal | FavoriteFood)=>{
+    const next:Meal={id:uid(),day,name:source.name,slot:'slot' in source && source.slot?source.slot:initialSlot}
+    for(const key of nutrients) if(source[key]!==undefined) next[key]=source[key]
+    if(source.micros) next.micros={...source.micros}
+    if('photo' in source && source.photo) next.photo=source.photo
+    if('source' in source && source.source) next.source=source.source
+    onSave(next)
+  }
   return <form onSubmit={event=>{
     const form=submit(event)
     const name=stringValue(form,'name')
@@ -60,6 +68,13 @@ export function MealForm({day,meal,slot,onSave}:{day:string;meal?:Meal;slot?:Mea
     if(meal?.source)next.source=meal.source
     onSave(next)
   }}>
+    {!meal && recent.length>0 && <div className="relog-list"><h3>Recent</h3>{recent.map(item=><div key={item.id}>
+      <button type="button" onClick={()=>relog(item)}>Log {item.name}</button>
+      {onFavorite && <button type="button" onClick={()=>onFavorite(item,!favoriteNames.has(item.name.trim().toLowerCase()))}>{favoriteNames.has(item.name.trim().toLowerCase())?'Favorited':'Favorite'} {item.name}</button>}
+    </div>)}</div>}
+    {!meal && favorites.length>0 && <div className="relog-list"><h3>Favorites</h3>{favorites.map(item=><div key={item.id}>
+      <button type="button" onClick={()=>relog(item)}>Log {item.name}</button>
+    </div>)}</div>}
     <label>Meal name<input name="name" defaultValue={meal?.name} placeholder="e.g. Chicken and rice" maxLength={100} required/></label>
     <label>Meal group<select name="slot" defaultValue={initialSlot}>{mealSlots.map(item=><option key={item} value={item}>{slotLabels[item]}</option>)}</select></label>
     <p className="form-note">You can save a meal by name. Nutrition details are optional.</p>
@@ -74,94 +89,6 @@ export function MealForm({day,meal,slot,onSave}:{day:string;meal?:Meal;slot?:Mea
   </form>
 }
 
-const fmtNum=(value:number)=>value.toLocaleString('en-US',{maximumFractionDigits:2})
-const shown=(value:number|undefined,digits=1)=>value===undefined?'':String(Number(value.toFixed(digits)))
-
-export function TargetsForm({body,overrides,onSave}:{body?:BodyProfile;overrides?:TargetOverrides;onSave:(body:BodyProfile|undefined,overrides:TargetOverrides|undefined)=>void}) {
-  const [units,setUnits]=useState<UnitSystem>(body?.units??'imperial')
-  const toDisplay=(b:BodyProfile|undefined,u:UnitSystem)=>({
-    height:b?shown(u==='metric'?b.heightCm:b.heightCm/cmPerInch):'',
-    weight:b?shown(u==='metric'?b.weightKg:b.weightKg*lbPerKg):'',
-  })
-  const [height,setHeight]=useState(()=>toDisplay(body,units).height)
-  const [weight,setWeight]=useState(()=>toDisplay(body,units).weight)
-  const [age,setAge]=useState(body?String(body.age):'')
-  const [sex,setSex]=useState<Sex>(body?.sex??'female')
-  const [activity,setActivity]=useState<Activity>(body?.activity??'light')
-  const [goal,setGoal]=useState<GoalChoice|''>(body?.goal??'')
-  const [error,setError]=useState('')
-  const metric=units==='metric'
-  const parsed=():BodyProfile|undefined=>{
-    const h=Number(height),w=Number(weight),a=Number(age)
-    if(height.trim()===''||weight.trim()===''||age.trim()==='')return
-    const candidate:BodyProfile={units,heightCm:metric?h:h*cmPerInch,weightKg:metric?w:w/lbPerKg,age:a,sex,activity,...(goal?{goal}:{})}
-    candidate.heightCm=Number(candidate.heightCm.toFixed(1));candidate.weightKg=Number(candidate.weightKg.toFixed(2))
-    return validBody(candidate)?candidate:undefined
-  }
-  const candidate=parsed()
-  const calculated=calculateTargets(candidate)
-  const changeUnits=(next:UnitSystem)=>{
-    if(next===units)return
-    const h=Number(height),w=Number(weight)
-    if(height.trim()!==''&&Number.isFinite(h))setHeight(shown(next==='metric'?h*cmPerInch:h/cmPerInch))
-    if(weight.trim()!==''&&Number.isFinite(w))setWeight(shown(next==='metric'?w/lbPerKg:w*lbPerKg))
-    setUnits(next)
-  }
-  return <form onSubmit={event=>{
-    const form=submit(event)
-    const filled=[height,weight,age].filter(item=>item.trim()!=='').length
-    let nextBody:BodyProfile|undefined
-    if(filled>0){
-      nextBody=parsed()
-      if(!nextBody){
-        setError(filled<3?'Enter height, weight and age together, or leave all three blank.':`Check your measurements. Height must be ${limits.heightCm[0]}–${limits.heightCm[1]} cm, weight ${limits.weightKg[0]}–${limits.weightKg[1]} kg and age ${limits.age[0]}–${limits.age[1]}.`)
-        return
-      }
-    }
-    const next:TargetOverrides={}
-    for(const key of macroKeys){
-      const value=numberValue(form,'target-'+key)
-      if(value!==undefined){
-        if(!Number.isFinite(value)||value<=0||value>100000){setError('Targets must be greater than zero.');return}
-        next[key]=value
-      }
-    }
-    const micros:NonNullable<TargetOverrides['micros']>={}
-    for(const item of microDefs){
-      const value=numberValue(form,'target-micro-'+item.key)
-      if(value!==undefined){
-        if(!Number.isFinite(value)||value<=0||value>100000){setError('Targets must be greater than zero.');return}
-        micros[item.key]=value
-      }
-    }
-    if(Object.keys(micros).length)next.micros=micros
-    onSave(nextBody,Object.keys(next).length?next:undefined)
-  }}>
-    <p className="form-note">Enter your measurements to get estimated targets. They stay on this device. Estimates are general and not medical advice.</p>
-    <label>Units<select value={units} onChange={event=>changeUnits(event.target.value as UnitSystem)}><option value="imperial">Pounds and inches</option><option value="metric">Kilograms and centimeters</option></select></label>
-    <div className="form-grid">
-      <label>{metric?'Height (cm)':'Height (in)'}<input value={height} onChange={event=>setHeight(event.target.value)} type="number" inputMode="decimal" min="0" step="any"/></label>
-      <label>{metric?'Weight (kg)':'Weight (lb)'}<input value={weight} onChange={event=>setWeight(event.target.value)} type="number" inputMode="decimal" min="0" step="any"/></label>
-      <label>Age<input value={age} onChange={event=>setAge(event.target.value)} type="number" inputMode="numeric" min="0" step="1"/></label>
-      <label>Sex used in the formula<select value={sex} onChange={event=>setSex(event.target.value as Sex)}>{sexes.map(item=><option key={item} value={item}>{sexLabels[item]}</option>)}</select></label>
-    </div>
-    <label>Activity level<select value={activity} onChange={event=>setActivity(event.target.value as Activity)}>{activityLevels.map(item=><option key={item} value={item}>{activityLabels[item]}</option>)}</select></label>
-    <label>Goal (optional)<select value={goal} onChange={event=>setGoal(event.target.value as GoalChoice|'')}><option value="">No goal (maintain)</option>{goalChoices.map(item=><option key={item} value={item}>{bodyGoalLabels[item]}</option>)}</select></label>
-    <div className="estimate" role="status" aria-live="polite">{calculated
-      ? <><strong>Estimate: {fmtNum(calculated.calories)} kcal</strong><span>Protein {fmtNum(calculated.protein)} g · Carbs {fmtNum(calculated.carbs)} g · Fat {fmtNum(calculated.fat)} g</span><small>Resting {fmtNum(calculated.bmr)} kcal, maintenance about {fmtNum(calculated.maintenance)} kcal (Mifflin-St Jeor). Not medical advice.</small></>
-      : <span>Enter height, weight and age to see an estimate.</span>}</div>
-    <h3>Edit targets</h3>
-    <p className="form-note">Leave a field blank to use the estimate. Anything you enter replaces it.</p>
-    <div className="form-grid">{macroKeys.map(key=><label key={key}>{nutrientLabels[key]}<input name={'target-'+key} type="number" inputMode="decimal" min="0" step="any" defaultValue={overrides?.[key]} placeholder={calculated?String(calculated[key]):'Not set'}/></label>)}</div>
-    <details className="micro-fields"><summary>Vitamin and mineral targets</summary>
-      <p className="form-note">Blank uses a standard adult reference value once you have entered measurements.</p>
-      {microGroups.map(group=><div key={group}><h3>{group}</h3><div className="form-grid">{microDefs.filter(item=>item.group===group).map(item=>
-        <label key={item.key}>{item.label} ({item.unit})<input name={'target-micro-'+item.key} type="number" inputMode="decimal" min="0" step="any" defaultValue={overrides?.micros?.[item.key]} placeholder={String(item.reference)}/></label>)}</div></div>)}
-    </details>
-    {error && <p className="error" role="alert"><span aria-hidden="true">⚠ </span>Error: {error}</p>}
-    <button className="primary" type="submit">Save Targets</button>
-  </form>
-}
 
 const defaultSet=(exercise=''):DraftSet=>({id:uid(),exercise,reps:0,weight:null,done:false})
 const amount=(value:string)=>{

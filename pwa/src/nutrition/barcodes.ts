@@ -119,6 +119,28 @@ export function scaleNutrients(values: Partial<Totals>, servings: number) {
   return multiply(values, servings, total => Number(total.toFixed(2)))
 }
 
+export async function searchFoodFacts(query: string, signal: AbortSignal): Promise<BarcodeProduct[]> {
+  const terms = query.trim()
+  if (terms.length < 2) return []
+  const url = new URL('/cgi/search.pl', foodFactsOrigin)
+  url.searchParams.set('search_terms', terms)
+  url.searchParams.set('search_simple', '1')
+  url.searchParams.set('action', 'process')
+  url.searchParams.set('json', '1')
+  url.searchParams.set('page_size', '8')
+  url.searchParams.set('fields', productFields)
+  const response = await fetch(url, {
+    signal,
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    headers: { 'X-User-Agent': 'Atlas/3 (https://github.com/vvsraq/atlas)' },
+  })
+  if (!response.ok) throw new Error('Food search failed')
+  const result = record(await response.json())
+  const products = Array.isArray(result.products) ? result.products : []
+  return products.slice(0, 8).map(item => parseBarcodeProduct(item)).filter(item => item.name !== 'Unnamed product' || item.nutrients.calories !== undefined)
+}
+
 export async function findBarcodeProduct(code: string, signal: AbortSignal) {
   const url = new URL('/api/v2/product/' + code + '.json', foodFactsOrigin)
   url.searchParams.set('fields', productFields)

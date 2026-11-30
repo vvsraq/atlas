@@ -1,6 +1,7 @@
 import type { MealSlot } from './nutrition/diary.ts'
 import type { Micros } from './nutrition/micronutrients.ts'
-import type { BodyProfile, TargetOverrides } from './nutrition/targets.ts'
+import type { FoodSourcePrefs } from './nutrition/foodSources.ts'
+import type { BodyProfile, MacroPlan, TargetOverrides } from './nutrition/targets.ts'
 import { hydrationTotal, waterLabel, type HydrationSettings, type WaterEntry, type WaterUnit } from './nutrition/hydration.ts'
 import type { Food, Recipe } from './nutrition/savedFoods.ts'
 export const demoDay = '2025-11-25'
@@ -10,26 +11,31 @@ export type Nutrient = typeof nutrients[number]
 export type Totals = Record<Nutrient, number>
 export type Goals = Totals & {steps: number; sleep: number; water: number}
 // 2.5 adds optional slot, micros and source. Older entries have none and still load unchanged.
-export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string; slot?: MealSlot; micros?: Micros; source?: 'barcode'}
+export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string; slot?: MealSlot; micros?: Micros; source?: 'barcode' | 'facts'}
 export type SetRecord = {id: string; exercise: string; reps: number; weight: number; rir?: number; tempo?: string}
 export type Workout = {id: string; day: string; name: string; sets: SetRecord[]}
-export type DayLog = {steps?: number; sleep?: number; water?: number; burned?: number; waterEntries?: WaterEntry[]}
+export type DayLog = {
+  steps?: number; sleep?: number; water?: number; burned?: number; waterEntries?: WaterEntry[]
+  cardioMinutes?: number; cardioName?: string; sleepQuality?: number
+}
+export type FavoriteFood = Partial<Totals> & { id: string; name: string; serving?: string; micros?: Micros; slot?: MealSlot }
 export type Chat = {id: string; prompt: string; response: string; time: string}
 export type Journal = {
   meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]
   weightHistory?: Record<string, number>
   foods?: Food[]; recipes?: Recipe[]; hydration?: HydrationSettings
+  favorites?: FavoriteFood[]; foodSources?: FoodSourcePrefs; cardioGoalMinutes?: number
 }
 export type Profile = {name: string; handle: string; bio: string; photo?: string}
 export type State = {
   demo: boolean; sample: Journal; personal: Journal; profile: Profile;
   goals: Goals; sampleGoals?: Goals; sampleProfile?: Profile; reminders: boolean; preference: string
-  // 2.5: optional body measurements and edited targets. Unset until the user enters them.
-  body?: BodyProfile; targetOverrides?: TargetOverrides
+  // Optional body measurements (hydration and older backups) and targets the user typed.
+  body?: BodyProfile; targetOverrides?: TargetOverrides; macroPlan?: MacroPlan
 }
 
 export const demoGoals: Goals = {steps:20000, calories:2800, protein:180, carbs:320, fat:70, sleep:9, water:1.5}
-// Synthetic measurements used only by the Demo journal for vitamin and mineral reference values.
+// Synthetic measurements used only by the Demo journal for its hydration unit. They do not create nutrition targets.
 export const demoBody: BodyProfile = {units:'imperial', heightCm:178, weightKg:80, age:30, sex:'male', activity:'moderate', goal:'maintain'}
 export const demoProfile: Profile = {name:'Andy', handle:'@demo.fit', bio:'Demo profile', photo:'avatar.webp'}
 export const sampleMeals: Meal[] = [

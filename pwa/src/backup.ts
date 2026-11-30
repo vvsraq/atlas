@@ -5,7 +5,8 @@ import { isRir } from './workoutRecords.ts'
 import { nutrients, type State } from './data.ts'
 import { isSlot } from './nutrition/diary.ts'
 import { microKeys } from './nutrition/micronutrients.ts'
-import { validBody, validOverrides } from './nutrition/targets.ts'
+import { validFoodSources } from './nutrition/foodSources.ts'
+import { validBody, validOverrides, validPlan } from './nutrition/targets.ts'
 import { maxIngredients, maxServings } from './nutrition/savedFoods.ts'
 
 const format = 'atlas-os-backup'
@@ -65,7 +66,7 @@ function journal(value: unknown) {
   const meals = items(value.meals, meal => (
     dayKey(meal.day) && nonBlank(meal.name) && nutrients.every(key => absentOrAmount(meal[key])) &&
     validMealPhoto(meal.photo) &&
-    (meal.slot === undefined || isSlot(meal.slot)) && (meal.source === undefined || meal.source === 'barcode') &&
+    (meal.slot === undefined || isSlot(meal.slot)) && (meal.source === undefined || meal.source === 'barcode' || meal.source === 'facts') &&
     validMicros(meal.micros)
   ))
   const workouts = items(value.workouts, workout => (
@@ -75,8 +76,13 @@ function journal(value: unknown) {
       set.reps > 0 && amount(set.weight) && (set.rir === undefined || isRir(set.rir)) && (set.tempo === undefined || validTempo(set.tempo))
     ))
   ))
+  const quality = (item: unknown) => item === undefined ||
+    (typeof item === 'number' && Number.isSafeInteger(item) && item >= 1 && item <= 5)
   const days = Object.entries(value.days).every(([date, entry]) => (
     dayKey(date) && record(entry) && ['steps', 'sleep', 'water', 'burned'].every(key => absentOrAmount(entry[key])) &&
+    (entry.cardioMinutes === undefined || amount(entry.cardioMinutes) && Number(entry.cardioMinutes) <= 1440) &&
+    (entry.cardioName === undefined || text(entry.cardioName) && String(entry.cardioName).length <= 80) &&
+    quality(entry.sleepQuality) &&
     (entry.waterEntries === undefined || items(entry.waterEntries, item => positive(item.ml, 100_000)))
   ))
   const chats = items(value.chats, chat => text(chat.prompt) && text(chat.response) && text(chat.time))
@@ -87,7 +93,12 @@ function journal(value: unknown) {
     (value.foods === undefined || items(value.foods, validFood)) &&
     (value.recipes === undefined || items(value.recipes, validRecipe)) &&
     (hydration === undefined || record(hydration) && (hydration.unit === 'oz' || hydration.unit === 'ml') &&
-      (hydration.targetMl === undefined || hydration.targetMl === 0 || positive(hydration.targetMl, 100_000)))
+      (hydration.targetMl === undefined || hydration.targetMl === 0 || positive(hydration.targetMl, 100_000))) &&
+    (value.favorites === undefined || items(value.favorites, food => nonBlank(food.name) &&
+      nutrients.every(key => food[key] === undefined || boundedAmount(food[key], 100_000)) && validMicros(food.micros) &&
+      (food.serving === undefined || nonBlank(food.serving)) && (food.slot === undefined || isSlot(food.slot)))) &&
+    (value.foodSources === undefined || validFoodSources(value.foodSources)) &&
+    (value.cardioGoalMinutes === undefined || positive(value.cardioGoalMinutes, 100_000))
 }
 
 function validState(value: unknown): value is State {
@@ -97,7 +108,8 @@ function validState(value: unknown): value is State {
     (value.sampleProfile === undefined || profile(value.sampleProfile)) &&
     (value.sampleGoals === undefined || goals(value.sampleGoals)) &&
     (value.body === undefined || validBody(value.body)) &&
-    (value.targetOverrides === undefined || validOverrides(value.targetOverrides))
+    (value.targetOverrides === undefined || validOverrides(value.targetOverrides)) &&
+    (value.macroPlan === undefined || validPlan(value.macroPlan))
 }
 
 export function encodeBackup(state: State) {

@@ -26,7 +26,13 @@ import {
   removeEntry, saveEntry, storageKey, summarize, uid, type Chat, type DayLog, type Journal,
   type Meal, type State, type Workout,
 } from './data'
-import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, TargetsForm, WorkoutForm } from './forms'
+import { FoodDetail, mealValues } from './FoodDetail'
+import { MacroTargetsForm } from './MacroTargets'
+import { OneRepChart } from './OneRepChart'
+import { sleepAverage, weekMinutes, weightOnOrBefore } from './homeStats'
+import { recentMeals } from './nutrition/diary'
+import { exercisesWithEstimates } from './training/oneRepMax'
+import { Confirm, GoalForm, goalLabels, LogForm, MealForm, ProfileForm, Sheet, WorkoutForm } from './forms'
 import { slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs } from './nutrition/micronutrients'
 import { activeGoals, effectiveTargets } from './nutrition/targets'
@@ -83,7 +89,7 @@ export function App() {
   const journal=state.demo?state.sample:state.personal
   const rawGoals=state.demo?state.sampleGoals??demoGoals:state.goals
   // 2.5: targets are the user's edits, then goals they set earlier, then estimates from their measurements.
-  const targets=effectiveTargets(rawGoals,state.demo?demoBody:state.body,state.demo?undefined:state.targetOverrides)
+  const targets=effectiveTargets(rawGoals,state.demo?undefined:state.targetOverrides,state.demo?undefined:state.macroPlan)
   const goals=activeGoals(rawGoals,targets)
   const person=state.demo?state.sampleProfile??demoProfile:state.profile
   const meals=journal.meals.filter(meal=>meal.day===day)
@@ -426,8 +432,10 @@ export function App() {
   }
   function saveLog(key: LogKey, value?: number) {
     return updateDay(day, changed => {
-      if (value === undefined) delete changed[key]
-      else changed[key] = value
+      if (value === undefined) {
+        delete changed[key]
+        if (key === 'sleep') delete changed.sleepQuality
+      } else changed[key] = value
       return changed
     }, value === undefined ? 'Entry deleted' : 'Entry saved')
   }
@@ -487,9 +495,23 @@ export function App() {
       case 'info': return {title:modal.title!,content:<p className="sheet-copy">{modal.message}</p>}
       case 'mode': return {title:state.demo?'Demo data':'My journal',content:<><p className="sheet-copy">{state.demo?'You are browsing sample data. Entries saved in this mode stay in the demo journal. Switch to My Journal for your own entries.':'Your entries are stored in this browser on this device. The demo has its own sample journal.'}</p><button className="primary" onClick={switchMode}>{state.demo?'Open My Journal':'Open Demo'}</button></>}
       case 'meals': return {title:'Meals',content:<><p className="sheet-copy">{formatDate(day)}</p><button className="primary" onClick={()=>action('meal')}><Icon name="plus" size={17}/>Log Meal</button><div className="sheet-list">{meals.length?meals.map(item=><Row key={item.id} icon="nutrition" label={item.name} arrow onClick={()=>openMeal(item)}/>):<p>No meals logged for this day.</p>}</div></>}
-      case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} slot={slot} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
+      case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} slot={slot} recent={recentMeals(journal.meals)} favorites={journal.favorites ?? []} onFavorite={(entry, on) => {
+        const name = entry.name.trim().toLowerCase()
+        void saveJournal(latest => ({
+          favorites: on
+            ? [...(latest.favorites ?? []).filter(item => item.name.trim().toLowerCase() !== name), { id: uid(), name: entry.name, ...mealValues(entry), slot: slotOf(entry) }]
+            : (latest.favorites ?? []).filter(item => item.name.trim().toLowerCase() !== name),
+        }), on ? 'Favorite saved' : 'Favorite removed')
+      }} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
       case 'saved-foods': return { title: 'Saved foods and recipes', content: (
-        <SavedFoods foods={journal.foods ?? []} recipes={journal.recipes ?? []} day={selectedDay} scan={() => action('barcode')}
+        <SavedFoods foods={journal.foods ?? []} recipes={journal.recipes ?? []} meals={journal.meals} favorites={journal.favorites ?? []}
+          prefs={journal.foodSources} targets={targets} day={selectedDay} scan={() => action('barcode')}
+          savePrefs={next => saveJournal(() => ({ foodSources: next }), 'Search sources saved')}
+          saveFavorite={(favorite, name) => saveJournal(latest => ({
+            favorites: favorite
+              ? [...(latest.favorites ?? []).filter(item => item.name.trim().toLowerCase() !== name.trim().toLowerCase()), favorite]
+              : (latest.favorites ?? []).filter(item => item.name.trim().toLowerCase() !== name.trim().toLowerCase()),
+          }), favorite ? 'Favorite saved' : 'Favorite removed')}
           log={async entry => { const saved = await saveMeal(entry); if (saved) close(); return saved }}
           saveFood={food => saveJournal(latest => ({ foods: saveEntry(latest.foods ?? [], food) }), 'Food saved')}
           saveRecipe={recipe => saveJournal(latest => ({ recipes: saveEntry(latest.recipes ?? [], recipe) }), 'Recipe saved')}
@@ -521,7 +543,8 @@ export function App() {
           return saved
         }} />
       )}
-      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)} · {slotLabels[slotOf(meal!)]}{meal!.source==='barcode'?' · Added by community (Open Food Facts)':''}</p>
+      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)} · {slotLabels[slotOf(meal!)]}</p>
+        <FoodDetail name={meal!.name} source={meal!.source === 'facts' ? 'Open Food Facts' : meal!.source === 'barcode' ? 'Open Food Facts' : 'Logged meal'} serving="1 serving" base={mealValues(meal!)} targets={targets} />
         <FoodPhoto photo={meal!.photo} onChange={async photo => {
           const id = meal!.id
           const saved = await saveJournal(latest => ({
@@ -597,12 +620,64 @@ export function App() {
               description={detailed ? [set.rir !== undefined ? `${set.rir} reps left` : '', set.tempo ? `Tempo ${set.tempo}` : ''].filter(Boolean).join(' · ') || undefined : undefined}
               end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}</>} />
           ))}</div>
+          <div className="sheet-list">{[...new Set(workout!.sets.map(set => set.exercise))].map(name =>
+            <button key={name} type="button" className="text-button" onClick={() => setModal({ kind: 'strength', exercise: name, workout })}>Chart {name}</button>)}
+          </div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
           <button className="secondary danger" onClick={() => setModal({ kind: 'delete-workout', workout })}>Delete Workout</button>
         </> }
       }
+      case 'strength': {
+        const named = modal.exercise ?? ''
+        const focus = workout ?? journal.workouts.find(item => item.day === selectedDay && item.sets.some(set => set.exercise === named))
+        return {title: named || 'Strength', content:<OneRepChart workouts={journal.workouts} exercise={named} end={selectedDay} workoutId={focus?.id} />}
+      }
       case 'delete-workout': return {title:'Delete workout?',content:<Confirm text={'Remove '+workout!.name+' from workout history?'} cancel={()=>openWorkout(workout!)} onConfirm={async ()=>{if(await saveJournal(latest=>({workouts:removeEntry(latest.workouts,workout!.id)}),'Workout deleted'))close()}}/>}
-      case 'steps': case 'sleep': return {title:'Log '+({steps:'Steps',sleep:'Sleep'}[kind]),content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind={kind} value={log[kind]} onSave={async value=>{if(await saveLog(kind,value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:kind})}/></>}
+      case 'steps': return {title:'Log Steps',content:<><p className="sheet-copy">{formatDate(day)}</p><LogForm kind="steps" value={log.steps} onSave={async value=>{if(await saveLog('steps',value))close()}} onClear={()=>setModal({kind:'delete-log',logKey:'steps'})}/></>}
+      case 'sleep': return {title:'Log sleep',content:<form onSubmit={async event=>{
+        event.preventDefault()
+        const form=new FormData(event.currentTarget)
+        const hours=Number(form.get('hours'))
+        const quality=String(form.get('quality')??'')
+        if(!Number.isFinite(hours)||hours<0||hours>24) return
+        const score=quality===''?undefined:Number(quality)
+        if(await updateDay(day, changed=>{
+          changed.sleep=hours
+          if(score!==undefined&&score>=1&&score<=5) changed.sleepQuality=score
+          else delete changed.sleepQuality
+          return changed
+        },'Sleep saved')) close()
+      }}><p className="sheet-copy">{formatDate(day)}</p>
+        <label>Sleep (hours)<input name="hours" type="number" inputMode="decimal" min="0" max="24" step="any" defaultValue={log.sleep} required/></label>
+        <label>Quality, if you want to rate it<select name="quality" defaultValue={log.sleepQuality??''}><option value="">No rating</option>{[1,2,3,4,5].map(score=><option key={score} value={score}>{score} / 5</option>)}</select></label>
+        <button className="primary" type="submit">Save Entry</button>
+        {log.sleep!==undefined&&<button type="button" className="secondary danger" onClick={()=>setModal({kind:'delete-log',logKey:'sleep'})}>Delete Entry</button>}
+      </form>}
+      case 'cardio': return {title:'Log cardio',content:<form onSubmit={async event=>{
+        event.preventDefault()
+        const form=new FormData(event.currentTarget)
+        const minutes=Number(form.get('minutes'))
+        const name=String(form.get('name')??'').trim()
+        const goalRaw=String(form.get('goal')??'').trim()
+        const goal=goalRaw===''?undefined:Number(goalRaw)
+        if(!Number.isFinite(minutes)||minutes<0||minutes>1440) return
+        if(goal!==undefined&&(!Number.isFinite(goal)||goal<=0||goal>100000)) return
+        const saved=await saveJournal(latest=>{
+          const days={...latest.days}
+          const current={...days[day]}
+          current.cardioMinutes=minutes
+          if(name) current.cardioName=name
+          else delete current.cardioName
+          days[day]=current
+          return { days, cardioGoalMinutes: goal }
+        },'Cardio saved')
+        if(saved) close()
+      }}><p className="sheet-copy">{formatDate(day)}. Minutes are whatever you log. There is no default weekly goal.</p>
+        <label>Minutes<input name="minutes" type="number" inputMode="numeric" min="0" max="1440" step="1" defaultValue={log.cardioMinutes} required/></label>
+        <label>Activity name<input name="name" maxLength={80} defaultValue={log.cardioName} placeholder="Optional"/></label>
+        <label>Weekly minute goal<input name="goal" type="number" inputMode="numeric" min="1" max="100000" step="1" defaultValue={journal.cardioGoalMinutes} placeholder="Blank means no goal"/></label>
+        <button className="primary" type="submit">Save cardio</button>
+      </form>}
       case 'water': {
         const selectedLog = journal.days[selectedDay] ?? {}
         return { title: 'Log water', content: (
@@ -630,10 +705,17 @@ export function App() {
         }} />
       ) }
       case 'delete-log': return {title:'Delete entry?',content:<Confirm text="Remove this entry for the selected date?" cancel={()=>action(logKey!)} onConfirm={async ()=>{if(await saveLog(logKey!))close()}}/>}
-      case 'targets': return {title:'Body and targets',content:state.demo
-        ? <><p className="sheet-copy">The demo uses sample measurements and sample goals. Switch to My Journal to enter your own.</p><button className="primary" onClick={switchMode}>Open My Journal</button></>
-        : <TargetsForm body={state.body} overrides={state.targetOverrides} onSave={async (body,overrides)=>{
-          if(await persist(latest=>{const next={...latest};if(body)next.body=body;else delete next.body;if(overrides)next.targetOverrides=overrides;else delete next.targetOverrides;return next},'Targets saved'))close()
+      case 'targets': return {title:'Macro targets',content:state.demo
+        ? <><p className="sheet-copy">The demo uses sample goals. Switch to My Journal to type your own. Atlas will not choose them.</p><button className="primary" onClick={switchMode}>Open My Journal</button></>
+        : <MacroTargetsForm plan={state.macroPlan} overrides={state.targetOverrides} goals={state.goals} loggedWeight={weightOnOrBefore(journal.weightHistory, day)} onSave={async (plan, overrides, macroGoals)=>{
+          if(await persist(latest=>{
+            const next={...latest, goals:{...latest.goals, ...macroGoals}}
+            if(plan) next.macroPlan=plan
+            else delete next.macroPlan
+            if(overrides) next.targetOverrides=overrides
+            else delete next.targetOverrides
+            return next
+          },'Goals saved')) close()
         }}/>}
       case 'weight': return { title: 'Log measurement', content: (
         <form onSubmit={async event => {
@@ -713,13 +795,19 @@ export function App() {
       animate={route || 'home'}
       variants={{ [route || 'home']: reducedMotion ? { opacity: 1, y: 0 } : { opacity: [0.92, 1], y: [4, 0] } }}
       transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 31 }}>
-      {current==='' && <Home {...dashboard} hydration={hydration} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
+      {current==='' && <Home {...dashboard} hydration={hydration} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}
+        weightKg={weightOnOrBefore(journal.weightHistory, day)}
+        cardioMinutes={weekMinutes(journal.days, day, item => item.cardioMinutes).total}
+        cardioLogged={weekMinutes(journal.days, day, item => item.cardioMinutes).logged > 0}
+        cardioGoal={journal.cardioGoalMinutes}
+        sleepAverageHours={sleepAverage(journal.days, day)}
+        sleepQuality={log.sleepQuality} />}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}
         hydration={hydration} openWater={()=>action('water')} openHydrationSettings={()=>action('hydration-settings')} openSavedFoods={()=>action('saved-foods')} openCopy={()=>action('copy-diary')} detailed={detailed} removeMeal={meal=>setModal({kind:'delete-meal',meal})}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
-        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={Boolean(state.body)} switchJournal={() => action('mode')} hydration={() => action('hydration-settings')} />}
+        redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={['calories','protein','carbs','fat'].some(key => state.goals[key as 'calories'] > 0)} switchJournal={() => action('mode')} hydration={() => action('hydration-settings')} />}
       {current==='friends' && <Friends person={person} history={workoutHistory} today={state.demo ? demoDay : today} detailed={detailed}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
       {current === 'alfred' && <Alfred demo={state.demo} chats={journal.chats} prompt={prompt}
@@ -736,17 +824,37 @@ export function App() {
           <Row icon="activity" label="Anatomy" arrow href="#/anatomy"/>
           <Row icon="workouts" label="Training" arrow href="#/training"/>
         </section>
-        <section className="panel list"><SectionTitle title="Routines" />
+        <section className="panel workout-folder" aria-label="My workouts">
+          <div className="folder-head"><h2>My workouts</h2>
+            <div className="nutrition-actions">
+              <a className="icon-button" href="#/training/splits" aria-label="Browse plans"><Icon name="search" size={18} /></a>
+              <button type="button" className="icon-button" aria-label="Add workout" onClick={() => action('workout')}><Icon name="plus" size={18} /></button>
+            </div>
+          </div>
           {plannedWeek(settings).length ? plannedWeek(settings).map(plan => (
-            <Row key={plan.day} icon="calendar" label={plan.name} description={plan.exercises.join(' · ')}
-              arrow onClick={() => startOrResume({ plan })} />
-          )) : <Row icon="workouts" label="Browse training splits" description="Choose a routine for the days you train."
-            arrow href="#/training/splits" />}
+            <article className="workout-card" key={plan.day}>
+              <div className="workout-card-top">
+                <strong>{plan.name}</strong>
+                {/full body/i.test(plan.name) && <span className="chip">Full body</span>}
+                {/upper/i.test(plan.name) && <span className="chip">Upper</span>}
+                {/lower/i.test(plan.name) && <span className="chip">Lower</span>}
+              </div>
+              <p className="form-note">{plan.exercises.length} exercises</p>
+              <button type="button" className="primary" onClick={() => startOrResume({ plan })}>Start {plan.name}</button>
+            </article>
+          )) : <p className="form-note">No plan on your training days yet. Browse plans, or start a workout and add exercises as you go.</p>}
         </section>
         <section className="panel list"><SectionTitle title="Workout History"/>{workoutHistory.length?workoutHistory.map(workout=><Row key={workout.id} icon="workouts" label={workout.name} description={formatDate(workout.day)} end={workout.sets.length+' set'+(workout.sets.length===1?'':'s')} arrow onClick={()=>openWorkout(workout)}/>):<p className="empty">Your saved workouts will appear here.</p>}</section>
       </div>}
       {current==='progress' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Progress</h1></div>
         <Calendar day={day} change={setPickedDay} />
+        <section className="panel list" aria-label="Strength charts">
+          <SectionTitle title="Estimated 1RM" />
+          {exercisesWithEstimates(journal.workouts, day).length
+            ? exercisesWithEstimates(journal.workouts, day).map(name =>
+              <Row key={name} icon="progress" label={name} description="Chart" arrow onClick={() => setModal({ kind: 'strength', exercise: name })} />)
+            : <p className="empty">Log a weighted set to see an estimated 1RM.</p>}
+        </section>
         <ProgressPanels workouts={journal.workouts} day={day} weights={journal.weightHistory}
           trackWeight={() => action('weight')} coverage={coverage && <JointActionCoverage coverage={coverage}
             onOpen={movement => setModal({ kind: 'joint-action', movement })} />} />

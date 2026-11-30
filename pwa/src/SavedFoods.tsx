@@ -1,18 +1,25 @@
+import { FoodDetail, mealValues } from './FoodDetail'
 import { FoodPhoto, FoodThumbnail } from './FoodPhoto'
-import { useState, type FormEvent } from 'react'
-import { formatDate, formatNumber, nutrients, uid, type Meal } from './data'
-import { mealSlots, slotForTime, slotLabels, type MealSlot } from './nutrition/diary'
+import { useEffect, useState, type FormEvent } from 'react'
+import { formatDate, formatNumber, nutrients, uid, type FavoriteFood, type Meal } from './data'
+import { Icon } from './scene'
+import { catalogSources, deviceSources, initialFoodSources, sourceEnabled, type FoodSourcePrefs } from './nutrition/foodSources'
+import { searchFoodFacts } from './nutrition/barcodes'
+import { mealSlots, recentMeals, slotForTime, slotLabels, type MealSlot } from './nutrition/diary'
 import { microDefs, type Micros } from './nutrition/micronutrients'
 import { maxIngredients, maxServings, perRecipeServing, scaleFood, type Food, type FoodValues, type Ingredient, type Recipe } from './nutrition/savedFoods'
+import type { EffectiveTargets } from './nutrition/targets'
 
 const examples: Food[] = [
   { id: 'atlas-generic-oats', name: 'Rolled oats, dry', serving: '40 g', calories: 150, protein: 5, carbs: 27, fat: 3 },
-  { id: 'atlas-generic-banana', name: 'Banana', serving: '1 medium', calories: 105, protein: 1.3, carbs: 27, fat: .4 },
+  { id: 'atlas-generic-banana', name: 'Banana', serving: '118 g', calories: 105, protein: 1.3, carbs: 27, fat: .4, micros: { vitaminC: 10, potassium: 420, fiber: 3.1 } },
   { id: 'atlas-generic-rice', name: 'White rice, cooked', serving: '100 g', calories: 130, protein: 2.7, carbs: 28, fat: .3 },
   { id: 'atlas-generic-yogurt', name: 'Plain Greek yogurt', serving: '100 g', calories: 59, protein: 10, carbs: 3.6, fat: .4 },
 ]
 const nutrientLabels = ['Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fat (g)']
-type View = 'list' | 'food' | 'recipe' | 'log' | 'delete'
+type View = 'list' | 'food' | 'recipe' | 'detail' | 'delete' | 'sources' | 'quick' | 'log'
+const tabs = ['Search', 'Quick add', 'Recipes', 'Favorites', 'Custom', 'Recent'] as const
+type Tab = typeof tabs[number]
 
 function readAmount(form: FormData, key: string) {
   const input = form.get(key)
@@ -117,84 +124,245 @@ function RecipeEditor({ recipe, foods, save, back }: {
   </form>
 }
 
-export function SavedFoods({ foods, recipes, day, log, saveFood, saveRecipe, remove, scan }: {
-  foods: Food[]; recipes: Recipe[]; day: string; log: (meal: Meal) => Promise<boolean>
+type Pick = {
+  kind: 'food' | 'recipe'
+  name: string
+  serving: string
+  source: string
+  values: FoodValues
+  photo?: string
+  food?: Food
+  recipe?: Recipe
+  bundled?: boolean
+}
+
+export function SavedFoods({
+  foods, recipes, meals, favorites, prefs, targets, day, log, saveFood, saveRecipe, remove, scan, savePrefs, saveFavorite,
+}: {
+  foods: Food[]; recipes: Recipe[]; meals: Meal[]; favorites: FavoriteFood[]; prefs?: FoodSourcePrefs
+  targets: EffectiveTargets; day: string; log: (meal: Meal) => Promise<boolean>
   saveFood: (food: Food) => Promise<boolean>; saveRecipe: (recipe: Recipe) => Promise<boolean>
   remove: (kind: 'food' | 'recipe', id: string) => Promise<boolean>
   scan: () => void
+  savePrefs: (prefs: FoodSourcePrefs) => Promise<boolean>
+  saveFavorite: (favorite: FavoriteFood | undefined, name: string) => Promise<boolean>
 }) {
+  const [sources, setSources] = useState(prefs ?? initialFoodSources)
+  useEffect(() => { if (prefs) setSources(prefs) }, [prefs])
   const [view, setView] = useState<View>('list')
+  const [tab, setTab] = useState<Tab>('Search')
   const [query, setQuery] = useState('')
-  const [selection, setSelection] = useState<{ kind: 'food'; item: Food } | { kind: 'recipe'; item: Recipe }>()
+  const [selection, setSelection] = useState<Pick>()
+  const [remote, setRemote] = useState<Food[]>([])
+  const [remoteNote, setRemoteNote] = useState('')
   const [busy, setBusy] = useState(false)
   const back = () => { setView('list'); setSelection(undefined) }
+  useEffect(() => {
+    if (!sources.openFoodFacts || query.trim().length < 2 || tab !== 'Search') {
+      setRemote(current => current.length ? [] : current)
+      setRemoteNote(current => current ? '' : current)
+      return
+    }
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      setRemoteNote('Searching Open Food Facts…')
+      searchFoodFacts(query, controller.signal).then(products => {
+        setRemote(products.map((item, index) => ({
+          id: 'facts-' + index + '-' + item.name, name: item.name, serving: item.serving, ...item.nutrients,
+          ...(item.micros ? { micros: item.micros } : {}),
+        })))
+        setRemoteNote('')
+      }).catch(error => {
+        if (!controller.signal.aborted) setRemoteNote(error instanceof Error ? 'Open Food Facts could not be reached.' : 'Search failed')
+      })
+    }, 300)
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [query, sources.openFoodFacts, tab])
 
-  if (view === 'food') return <FoodEditor food={selection?.kind === 'food' ? selection.item : undefined} save={saveFood} back={back} />
-  if (view === 'recipe') return <RecipeEditor recipe={selection?.kind === 'recipe' ? selection.item : undefined} foods={foods} save={saveRecipe} back={back} />
-  if (view === 'delete' && selection) return <div className="confirm">
-    <p>Delete {selection.item.name} from saved foods? Meals already logged and recipe ingredients keep their saved amounts.</p>
-    <button className="secondary" disabled={busy} onClick={back}>Cancel</button>
-    <button className="primary" disabled={busy} onClick={async () => {
-      if (busy) return
-      setBusy(true)
-      if (await remove(selection.kind, selection.item.id)) back()
-      setBusy(false)
-    }}>Delete</button>
-  </div>
-  if (view === 'log' && selection) {
-    const { item } = selection
-    const values = selection.kind === 'food' ? selection.item : perRecipeServing(selection.item)
+  const [slot, setSlot] = useState<MealSlot>(slotForTime)
+  async function commit(name: string, values: FoodValues, photo?: string, source?: Meal['source']) {
+    if (busy) return false
+    setBusy(true)
+    const saved = await log({ id: uid(), name, day, slot, ...values, ...(photo ? { photo } : {}), ...(source ? { source } : {}) })
+    setBusy(false)
+    return saved
+  }
+  if (view === 'log' && selection?.recipe) {
+    const values = perRecipeServing(selection.recipe)
     return <form onSubmit={async event => {
       event.preventDefault()
-      if (busy) return
       const form = new FormData(event.currentTarget)
-      setBusy(true)
-      if (!await log({ id: uid(), name: item.name, day, slot: form.get('slot') as MealSlot, ...scaleFood(values, Number(form.get('servings'))), ...(selection.kind === 'food' && selection.item.photo ? { photo: selection.item.photo } : {}) })) setBusy(false)
+      const chosen = mealSlots.find(item => item === form.get('slot')) ?? slot
+      setSlot(chosen)
+      const saved = await log({
+        id: uid(), name: selection.name, day, slot: chosen, ...scaleFood(values, Number(form.get('servings'))),
+      })
+      if (saved) back()
     }}>
-      <h3>{item.name}</h3>
-      {selection.kind === 'food' && <FoodPhoto photo={selection.item.photo} onChange={async photo => {
-        const next = { ...selection.item, photo }
-        if (await saveFood(next)) setSelection({ kind: 'food', item: next })
-      }} />}
-      <p className="form-note">Add to {formatDate(day)}.</p>
-      <p className="form-note">{selection.kind === 'food' ? 'Serving size: ' + selection.item.serving : `Makes ${formatNumber(selection.item.yield)} servings`}</p>
+      <h3>{selection.name}</h3>
       <p className="form-note">{values.calories === undefined ? 'Calories not listed' : formatNumber(values.calories) + ' kcal per serving'}</p>
-      <label>Servings<input type="number" name="servings" inputMode="decimal" min=".01" max="100" step="any" defaultValue="1" required /></label>
-      <label>Meal group<select name="slot" defaultValue={slotForTime()}>
-        {mealSlots.map(slot => <option key={slot} value={slot}>{slotLabels[slot]}</option>)}
+      <label>Servings<input name="servings" type="number" inputMode="decimal" min=".01" max="100" step="any" defaultValue="1" required /></label>
+      <label>Meal group<select name="slot" value={slot} onChange={event => setSlot(event.target.value as MealSlot)}>
+        {mealSlots.map(item => <option key={item} value={item}>{slotLabels[item]}</option>)}
       </select></label>
       <button className="primary" disabled={busy}>Add to diary</button>
       <button type="button" className="secondary" disabled={busy} onClick={back}>Back to saved foods</button>
     </form>
   }
+  if (view === 'food') return <FoodEditor food={selection?.food} save={saveFood} back={back} />
+  if (view === 'recipe') return <RecipeEditor recipe={selection?.recipe} foods={foods} save={saveRecipe} back={back} />
+  if (view === 'delete' && selection) return <div className="confirm">
+    <p>Delete {selection.name} from saved foods? Meals already logged and recipe ingredients keep their saved amounts.</p>
+    <button className="secondary" disabled={busy} onClick={back}>Cancel</button>
+    <button className="primary" disabled={busy} onClick={async () => {
+      const id = selection.food?.id ?? selection.recipe?.id
+      if (!id || busy) return
+      setBusy(true)
+      if (await remove(selection.kind, id)) back()
+      setBusy(false)
+    }}>Delete</button>
+  </div>
+  if (view === 'sources') return <div className="source-sheet">
+    <button type="button" className="text-button" onClick={back}>Back to search</button>
+    <h3>On this device</h3>
+    {deviceSources.map(item => <SourceRow key={item.id} label={item.label} note={item.note} available={item.available}
+      checked={item.id === 'yours' ? sources.yours : item.id === 'atlas' ? sources.atlas : item.id === 'openFoodFacts' ? sources.openFoodFacts : false}
+      onChange={item.available ? (checked => {
+        if (item.id === 'yours' || item.id === 'atlas' || item.id === 'openFoodFacts') {
+          const next = { ...sources, [item.id]: checked }
+          setSources(next)
+          void savePrefs(next)
+        }
+      }) : undefined} />)}
+    <h3>Online catalog</h3>
+    {catalogSources.map(item => <SourceRow key={item.id} label={item.label} note={item.note} available={false} checked={false} />)}
+    <p className="form-note">National catalogues stay off in this build. None turn on for a language or region, because those datasets are not included.</p>
+  </div>
+  if (view === 'detail' && selection) {
+    const favorite = favorites.some(item => item.name.toLowerCase() === selection.name.toLowerCase())
+    return <>
+      <button type="button" className="text-button" onClick={back}>Back to search</button>
+      <label>Meal group<select value={slot} onChange={event => setSlot(event.target.value as MealSlot)}>
+        {mealSlots.map(item => <option key={item} value={item}>{slotLabels[item]}</option>)}
+      </select></label>
+      {selection.food && <FoodPhoto photo={selection.photo} onChange={async photo => {
+        const next = { ...selection.food!, ...(photo ? { photo } : {}) }
+        if (!photo) delete next.photo
+        if (await saveFood(next)) setSelection({ ...selection, photo, food: next })
+      }} />}
+      <FoodDetail name={selection.name} source={selection.source} serving={selection.serving} base={selection.values}
+        targets={targets} logging favorite={favorite}
+        onFavorite={() => void saveFavorite(favorite ? undefined : { id: uid(), name: selection.name, serving: selection.serving, ...selection.values }, selection.name)}
+        onLog={values => void commit(selection.name, values, selection.photo, selection.source === 'Open Food Facts' ? 'facts' : undefined)} />
+    </>
+  }
 
-  const entries = [
-    ...foods.map(item => ({ kind: 'food' as const, item })),
-    ...recipes.map(item => ({ kind: 'recipe' as const, item })),
-    ...examples.filter(item => !foods.some(food => food.id === item.id)).map(item => ({ kind: 'food' as const, item })),
-  ].filter(({ item }) => item.name.toLowerCase().includes(query.trim().toLowerCase()))
+  const needle = query.trim().toLowerCase()
+  const yours = foods.filter(item => sourceEnabled('yours', sources) && item.name.toLowerCase().includes(needle))
+  const atlas = examples.filter(item => sourceEnabled('atlas', sources) && !foods.some(food => food.id === item.id) && item.name.toLowerCase().includes(needle))
+  const recipeHits = recipes.filter(item => item.name.toLowerCase().includes(needle))
+  const factHits = sourceEnabled('facts', sources) ? remote.filter(item => item.name.toLowerCase().includes(needle)) : []
+  const recent = recentMeals(meals)
+  function openFood(item: Food, source: string, bundled = false) {
+    setSelection({ kind: 'food', name: item.name, serving: item.serving, source, values: item, photo: item.photo, food: bundled ? undefined : item, bundled })
+    setView('detail')
+  }
   return <div className="nutrition-sheet-stack">
-    <label>Search foods and recipes<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try oats or rice" /></label>
-    <p className="sheet-copy">Saved foods and photos stay on this device.</p>
-    <div className="nutrition-actions">
-      <button className="secondary" onClick={() => setView('food')} aria-label="New custom food">Create food</button>
-      <button className="secondary" onClick={scan}>Scan barcode</button>
-      <button className="secondary" onClick={() => setView('recipe')}>New recipe</button>
+    <div className="search-tabs" role="tablist" aria-label="Food library">
+      {tabs.map(item => <button type="button" key={item} role="tab" aria-selected={tab === item} onClick={() => { setTab(item); if (item === 'Custom') setView('food'); else if (item === 'Quick add') setView('list') }}>{item}</button>)}
     </div>
-    {!entries.length && <p className="form-note">No foods or recipes match.</p>}
-    {entries.map(entry => {
-      const bundled = examples.some(item => item.id === entry.item.id) && !foods.some(item => item.id === entry.item.id)
-      return <div className="nutrition-library-row" key={entry.kind + entry.item.id}>
-      <div className="food-search-row"><FoodThumbnail photo={entry.kind === 'food' ? entry.item.photo : undefined} />
-        <div><strong>{entry.item.name}</strong>
-          <p className="form-note">{entry.kind === 'food' ? entry.item.serving : `Recipe · ${formatNumber(entry.item.yield)} servings`}</p>
-          {bundled && <small>Generic food · approximate values</small>}</div>
+    {tab === 'Quick add' && <QuickAdd day={day} slot={slot} setSlot={setSlot} busy={busy} save={(name, values) => commit(name, values)} />}
+    {tab !== 'Quick add' && <>
+      <div className="search-tools">
+        <label>Search foods and recipes<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try oats or rice" /></label>
+        <button type="button" className="icon-button" aria-label="Search sources" onClick={() => setView('sources')}><Icon name="sliders" size={18} /></button>
+        <button type="button" className="icon-button" aria-label="Scan barcode" onClick={scan}><Icon name="camera" size={18} /></button>
+        <button type="button" className="icon-button" aria-label="Barcode" onClick={scan}><Icon name="barcode" size={18} /></button>
       </div>
       <div className="nutrition-actions">
-        <button className="secondary" aria-label={'Log ' + entry.item.name} onClick={() => { setSelection(entry); setView('log') }}>Log</button>
-        {!bundled && <><button className="text-button" aria-label={'Edit ' + entry.item.name} onClick={() => { setSelection(entry); setView(entry.kind) }}>Edit</button>
-        <button className="text-button" aria-label={'Delete ' + entry.item.name} onClick={() => { setSelection(entry); setView('delete') }}>Delete</button></>}
+        <button className="secondary" onClick={() => setView('food')} aria-label="New custom food">Create food</button>
+        <button className="secondary" onClick={() => setView('recipe')}>New recipe</button>
       </div>
-    </div>})}
+    </>}
+    {tab === 'Search' && <>
+      {remoteNote && <p className="form-note">{remoteNote}</p>}
+      {!yours.length && !atlas.length && !recipeHits.length && !factHits.length && <p className="form-note">No foods or recipes match.</p>}
+      {yours.map(item => <FoodRow key={item.id} name={item.name} detail={item.serving} photo={item.photo}
+        onOpen={() => openFood(item, 'Your food')} onLog={() => void commit(item.name, item, item.photo)}
+        onEdit={() => { setSelection({ kind: 'food', name: item.name, serving: item.serving, source: 'Your food', values: item, food: item }); setView('food') }}
+        onDelete={() => { setSelection({ kind: 'food', name: item.name, serving: item.serving, source: 'Your food', values: item, food: item }); setView('delete') }} />)}
+      {atlas.map(item => <FoodRow key={item.id} name={item.name} detail={item.serving + ' · Example on this device'}
+        onOpen={() => openFood(item, 'Atlas food', true)} onLog={() => void commit(item.name, item)} />)}
+      {recipeHits.map(item => <FoodRow key={item.id} name={item.name} detail={'Recipe · ' + formatNumber(item.yield) + ' servings'}
+        onOpen={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('detail') }}
+        onLog={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('log') }}
+        onEdit={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('recipe') }}
+        onDelete={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('delete') }} />)}
+      {factHits.map(item => <FoodRow key={item.id} name={item.name} detail={item.serving + ' · Open Food Facts'}
+        onOpen={() => openFood(item, 'Open Food Facts', true)} onLog={() => void commit(item.name, item, undefined, 'facts')} />)}
+    </>}
+    {tab === 'Recipes' && (recipes.length ? recipes.map(item => <FoodRow key={item.id} name={item.name} detail={formatNumber(item.yield) + ' servings'}
+      onOpen={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('detail') }}
+      onLog={() => { setSelection({ kind: 'recipe', name: item.name, serving: '1 serving', source: 'Recipe', values: perRecipeServing(item), recipe: item }); setView('log') }} />) : <p className="form-note">No recipes yet.</p>)}
+    {tab === 'Favorites' && (favorites.length ? favorites.map(item => <FoodRow key={item.id} name={item.name} detail={item.serving ?? 'Saved favorite'}
+      onOpen={() => openFood({ id: item.id, name: item.name, serving: item.serving ?? '1 serving', ...mealValues(item) }, 'Favorite')}
+      onLog={() => void commit(item.name, mealValues(item))} />) : <p className="empty-target">No favorites yet. Open a food and tap Favorite.</p>)}
+    {tab === 'Recent' && (recent.length ? recent.map(item => <FoodRow key={item.id} name={item.name} detail={formatDate(item.day)}
+      onOpen={() => openFood({ id: item.id, name: item.name, serving: '1 serving', ...mealValues(item) }, item.source === 'facts' ? 'Open Food Facts' : 'Logged meal')}
+      onLog={() => void commit(item.name, mealValues(item), item.photo, item.source)} />) : <p className="empty-target">Foods you log will show up here for one tap.</p>)}
+    {tab === 'Custom' && <p className="form-note">Create a food with the values you know. Leave the rest blank.</p>}
   </div>
+}
+
+function SourceRow({ label, note, available, checked, onChange }: {
+  label: string; note: string; available: boolean; checked: boolean; onChange?: (checked: boolean) => void
+}) {
+  return <label className="source-row">
+    <span><strong>{label}</strong><small>{available ? note : note}</small></span>
+    <input type="checkbox" role="switch" checked={available && checked} disabled={!available} onChange={event => onChange?.(event.target.checked)} />
+  </label>
+}
+
+function FoodRow({ name, detail, photo, onOpen, onLog, onEdit, onDelete }: {
+  name: string; detail: string; photo?: string; onOpen: () => void; onLog: () => void; onEdit?: () => void; onDelete?: () => void
+}) {
+  return <div className="nutrition-library-row">
+    <button type="button" className="food-search-row" aria-label={name} onClick={onOpen}>
+      <FoodThumbnail photo={photo} />
+      <span><strong>{name}</strong><small className="form-note">{detail}</small></span>
+    </button>
+    <div className="nutrition-actions">
+      <button className="secondary" aria-label={'Log ' + name} onClick={onLog}>Log</button>
+      {onEdit && <button className="text-button" aria-label={'Edit ' + name} onClick={onEdit}>Edit</button>}
+      {onDelete && <button className="text-button" aria-label={'Delete ' + name} onClick={onDelete}>Delete</button>}
+    </div>
+  </div>
+}
+
+function QuickAdd({ day, slot, setSlot, busy, save }: {
+  day: string; slot: MealSlot; setSlot: (slot: MealSlot) => void; busy: boolean
+  save: (name: string, values: FoodValues) => Promise<boolean>
+}) {
+  const [error, setError] = useState('')
+  return <form onSubmit={event => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name') ?? '').trim()
+    if (!name) { setError('Enter a name.'); return }
+    const values: FoodValues = {}
+    for (const key of nutrients) {
+      const raw = String(form.get(key) ?? '').trim()
+      if (raw) values[key] = Number(raw)
+    }
+    void save(name, values)
+  }}>
+    <p className="form-note">Add to {formatDate(day)} without searching.</p>
+    <label>Name<input name="name" maxLength={100} required /></label>
+    <label>Meal group<select value={slot} onChange={event => setSlot(event.target.value as MealSlot)}>
+      {mealSlots.map(item => <option key={item} value={item}>{slotLabels[item]}</option>)}
+    </select></label>
+    <div className="form-grid">{nutrients.map(key => <label key={key}>{key}<input name={key} type="number" inputMode="decimal" min="0" step="any" /></label>)}</div>
+    {error && <p className="error" role="alert">{error}</p>}
+    <button className="primary" disabled={busy}>Log</button>
+  </form>
 }

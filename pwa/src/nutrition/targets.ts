@@ -1,8 +1,8 @@
 import type { Goals } from '../data.ts'
-import { microKeys, microDef, type MicroKey } from './micronutrients.ts'
+import { microKeys, type MicroKey } from './micronutrients.ts'
 
-// Estimated targets. These are calculated from the user's own measurements and are always
-// editable. They are general estimates and not medical advice.
+// Body measurements stay on the journal for hydration and older backups.
+// They never produce a calorie, macro, or micronutrient target.
 export const sexes = ['female', 'male'] as const
 export const activityLevels = ['sedentary', 'light', 'moderate', 'very', 'extra'] as const
 export const goalChoices = ['lose', 'maintain', 'gain'] as const
@@ -20,21 +20,6 @@ export type BodyProfile = {
   activity: Activity
   goal?: GoalChoice
 }
-
-export const activityFactor: Record<Activity, number> = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725, extra: 1.9 }
-export const activityLabels: Record<Activity, string> = {
-  sedentary: 'Sedentary (little exercise)',
-  light: 'Light (1–3 days a week)',
-  moderate: 'Moderate (3–5 days a week)',
-  very: 'Very active (6–7 days a week)',
-  extra: 'Extra active (hard training)',
-}
-export const goalLabels: Record<GoalChoice, string> = { lose: 'Lose weight', maintain: 'Maintain weight', gain: 'Gain weight' }
-export const sexLabels: Record<Sex, string> = { female: 'Female', male: 'Male' }
-const goalAdjust: Record<GoalChoice, number> = { lose: -500, maintain: 0, gain: 300 }
-const proteinPerKg: Record<GoalChoice, number> = { lose: 1.8, maintain: 1.6, gain: 1.8 }
-const floorCalories: Record<Sex, number> = { female: 1200, male: 1500 }
-const fatShare = 0.25
 
 export const limits = { heightCm: [100, 250], weightKg: [30, 300], age: [15, 100] } as const
 export const lbPerKg = 2.2046226218
@@ -56,65 +41,109 @@ export function validBody(value: unknown): value is BodyProfile {
     (body.goal === undefined || (goalChoices as readonly unknown[]).includes(body.goal))
 }
 
-export function bmr(body: BodyProfile) {
-  // Mifflin-St Jeor
-  return 10 * body.weightKg + 6.25 * body.heightCm - 5 * body.age + (body.sex === 'male' ? 5 : -161)
-}
-
-export type CalculatedTargets = {
-  bmr: number; maintenance: number; calories: number; protein: number; carbs: number; fat: number
-}
-const roundTo = (value: number, step: number) => Math.round(value / step) * step
-
-export function calculateTargets(body: BodyProfile | undefined): CalculatedTargets | undefined {
-  if (!body || !validBody(body)) return
-  const base = bmr(body)
-  const maintenance = base * activityFactor[body.activity]
-  const goal = body.goal ?? 'maintain'
-  const calories = Math.max(floorCalories[body.sex], roundTo(maintenance + goalAdjust[goal], 10))
-  const protein = Math.round(body.weightKg * proteinPerKg[goal])
-  const fat = Math.round(calories * fatShare / 9)
-  const carbs = Math.max(0, Math.round((calories - protein * 4 - fat * 9) / 4))
-  return { bmr: Math.round(base), maintenance: roundTo(maintenance, 10), calories, protein, carbs, fat }
-}
-
 export type TargetOverrides = Partial<Pick<Goals, 'calories' | 'protein' | 'carbs' | 'fat'>> & {
   micros?: Partial<Record<MicroKey, number>>
 }
 export const macroKeys = ['calories', 'protein', 'carbs', 'fat'] as const
+export type MacroKey = typeof macroKeys[number]
+export const massKeys = ['protein', 'carbs', 'fat'] as const
+export type MassKey = typeof massKeys[number]
+export const massBasis = ['g', 'perKg', 'perLb'] as const
+export type MassBasis = typeof massBasis[number]
+export const macroModes = ['exact', 'range'] as const
+export type MacroMode = typeof macroModes[number]
+
+/** Absolute grams or kcal the user typed. Basis only changes how the editor displays them. */
+export type MacroSpan = {
+  mode: MacroMode
+  basis: MassBasis
+  exact?: number
+  low?: number
+  high?: number
+}
+
+export type MacroPlan = {
+  weightKg?: number
+  calories?: MacroSpan
+  protein?: MacroSpan
+  carbs?: MacroSpan
+  fat?: MacroSpan
+}
+
+const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 100_000
 
 export function validOverrides(value: unknown): value is TargetOverrides {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  const amount = (item: unknown) => typeof item === 'number' && Number.isFinite(item) && item > 0 && item <= 100_000
-  if (!macroKeys.every(key => record[key] === undefined || amount(record[key]))) return false
+  if (!macroKeys.every(key => record[key] === undefined || positive(record[key]))) return false
   const micros = record.micros
   if (micros === undefined) return true
   return !!micros && typeof micros === 'object' && !Array.isArray(micros) &&
-    Object.entries(micros).every(([key, item]) => (microKeys as string[]).includes(key) && amount(item))
+    Object.entries(micros).every(([key, item]) => (microKeys as string[]).includes(key) && positive(item))
+}
+
+function validSpan(value: unknown, calories = false): value is MacroSpan {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const span = value as Record<string, unknown>
+  if (!(macroModes as readonly unknown[]).includes(span.mode)) return false
+  if (!(massBasis as readonly unknown[]).includes(span.basis)) return false
+  if (calories && span.basis !== 'g') return false
+  if (span.mode === 'exact') return positive(span.exact) && span.low === undefined && span.high === undefined
+  return positive(span.low) && positive(span.high) && (span.low as number) <= (span.high as number) && span.exact === undefined
+}
+
+export function validPlan(value: unknown): value is MacroPlan {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const plan = value as Record<string, unknown>
+  const weight = plan.weightKg
+  if (weight !== undefined && !(typeof weight === 'number' && Number.isFinite(weight) && weight > 0 && weight <= 500)) return false
+  return macroKeys.every(key => plan[key] === undefined || validSpan(plan[key], key === 'calories'))
+}
+
+/** The single number a span contributes. A range uses the top the user typed. */
+export function spanTarget(span?: MacroSpan): number | undefined {
+  if (!span) return
+  const value = span.mode === 'range' ? span.high : span.exact
+  return value !== undefined && value > 0 ? value : undefined
 }
 
 export type EffectiveTargets = {
-  calories?: number; protein?: number; carbs?: number; fat?: number
+  calories?: number
+  protein?: number
+  carbs?: number
+  fat?: number
   micros: Partial<Record<MicroKey, number>>
-  calculated?: CalculatedTargets
-  source: Record<typeof macroKeys[number], 'edited' | 'goal' | 'calculated' | 'unset'>
+  source: Record<MacroKey, 'edited' | 'goal' | 'unset'>
 }
 
-/** An edited value wins, then a goal the user typed in earlier, then the calculated estimate. */
+/**
+ * Targets come only from numbers the user typed.
+ * A macro plan wins, then an older edited override, then a goal saved earlier.
+ */
 export function effectiveTargets(
-  goals: Pick<Goals, 'calories' | 'protein' | 'carbs' | 'fat'>, body?: BodyProfile, overrides?: TargetOverrides,
+  goals: Pick<Goals, 'calories' | 'protein' | 'carbs' | 'fat'>,
+  overrides?: TargetOverrides,
+  plan?: MacroPlan,
 ): EffectiveTargets {
-  const calculated = calculateTargets(body)
-  const result: EffectiveTargets = { micros: {}, calculated, source: { calories: 'unset', protein: 'unset', carbs: 'unset', fat: 'unset' } }
+  const result: EffectiveTargets = {
+    micros: {},
+    source: { calories: 'unset', protein: 'unset', carbs: 'unset', fat: 'unset' },
+  }
   for (const key of macroKeys) {
-    const edited = overrides?.[key]
-    if (edited !== undefined) { result[key] = edited; result.source[key] = 'edited' }
-    else if (goals[key] > 0) { result[key] = goals[key]; result.source[key] = 'goal' }
-    else if (calculated) { result[key] = calculated[key]; result.source[key] = 'calculated' }
+    const planned = spanTarget(plan?.[key])
+    if (planned !== undefined) {
+      result[key] = planned
+      result.source[key] = 'goal'
+    } else if (overrides?.[key] !== undefined) {
+      result[key] = overrides[key]
+      result.source[key] = 'edited'
+    } else if (goals[key] > 0) {
+      result[key] = goals[key]
+      result.source[key] = 'goal'
+    }
   }
   for (const key of microKeys) {
-    const value = overrides?.micros?.[key] ?? (calculated ? microDef(key).reference : undefined)
+    const value = overrides?.micros?.[key]
     if (value !== undefined) result.micros[key] = value
   }
   return result
@@ -122,5 +151,47 @@ export function effectiveTargets(
 
 export const activeGoals = (goals: Goals, targets: EffectiveTargets): Goals => ({
   ...goals,
-  calories: targets.calories ?? 0, protein: targets.protein ?? 0, carbs: targets.carbs ?? 0, fat: targets.fat ?? 0,
+  calories: targets.calories ?? 0,
+  protein: targets.protein ?? 0,
+  carbs: targets.carbs ?? 0,
+  fat: targets.fat ?? 0,
 })
+
+export const kcalFactor = { protein: 4, carbs: 4, fat: 9 } as const
+
+export function gramsFromShown(basis: MassBasis, weightKg: number | undefined, shown: number): number | undefined {
+  if (!(shown > 0) || !Number.isFinite(shown)) return
+  if (basis === 'g') return shown
+  if (!weightKg || !(weightKg > 0)) return
+  if (basis === 'perKg') return shown * weightKg
+  return shown * weightKg * lbPerKg
+}
+
+export function shownFromGrams(basis: MassBasis, weightKg: number | undefined, grams: number): number | undefined {
+  if (!(grams > 0) || !Number.isFinite(grams)) return
+  if (basis === 'g') return grams
+  if (!weightKg || !(weightKg > 0)) return
+  if (basis === 'perKg') return grams / weightKg
+  return grams / (weightKg * lbPerKg)
+}
+
+export function macroEnergy(grams: Partial<Record<MassKey, number>>) {
+  const protein = grams.protein !== undefined ? grams.protein * kcalFactor.protein : undefined
+  const carbs = grams.carbs !== undefined ? grams.carbs * kcalFactor.carbs : undefined
+  const fat = grams.fat !== undefined ? grams.fat * kcalFactor.fat : undefined
+  const parts = [protein, carbs, fat].filter((item): item is number => item !== undefined)
+  return { protein, carbs, fat, total: parts.length ? parts.reduce((sum, item) => sum + item, 0) : undefined }
+}
+
+export function impactPercent(amount: number | undefined, goal: number | undefined) {
+  if (amount === undefined || goal === undefined || !(goal > 0)) return
+  return Math.round(amount / goal * 100)
+}
+
+/** Servings of a food that meet a goal the user already typed. */
+export function servingsForGoal(perServing: number | undefined, goal: number | undefined) {
+  if (perServing === undefined || goal === undefined || !(perServing > 0) || !(goal > 0)) return
+  const servings = goal / perServing
+  if (!Number.isFinite(servings) || servings <= 0 || servings > 1000) return
+  return servings
+}

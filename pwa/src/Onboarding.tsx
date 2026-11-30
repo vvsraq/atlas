@@ -170,9 +170,9 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
       </section>
       <section className="settings-group" aria-label="Body and targets">
         <h2>Body and targets</h2>
-        <button className="settings-link" onClick={targets}>{targetsSet ? 'Measurements and targets' : 'Add measurements for estimated targets'} <Icon name="right" size={16} /></button>
+        <button className="settings-link" onClick={targets}>{targetsSet ? 'Macro targets' : 'Set your own macro targets'} <Icon name="right" size={16} /></button>
         <button className="settings-link" onClick={hydration}>Hydration settings <Icon name="right" size={16} /></button>
-        <p className="form-note">Optional. Calorie, macro and nutrient targets are estimates from your own measurements, editable, and not medical advice. They stay on this device.</p>
+        <p className="form-note">Optional. Calorie, macro and nutrient goals are only numbers you type. They stay on this device.</p>
       </section>
       <section className="settings-group" aria-label="Journal">
         <h2>Journal</h2>

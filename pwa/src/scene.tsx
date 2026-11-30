@@ -26,7 +26,7 @@ const icons = {
   heart:IconHeart, share:IconShare2, friends:IconUsers,
   check:IconCheck, activity:IconActivity, rest:IconBarbellOff, weight:IconWeight,
 }
-export type Glyph = keyof typeof icons | 'protein' | 'steps' | 'quoteChat'
+export type Glyph = keyof typeof icons | 'protein' | 'steps' | 'quoteChat' | 'barcode'
 export function Icon({name, size=20}: {name:Glyph;size?:number}) {
   const drawn = {
     quoteChat: <g className="alfred-mark"><path d="M4 16.5 3 21l5-2.5h5a8 8 0 0 0 0-16h-2a8 8 0 0 0-7 14Z"/><path d="m9 13 2.5-4m2 4 2.5-4" strokeWidth="2"/></g>,
@@ -36,6 +36,7 @@ export function Icon({name, size=20}: {name:Glyph;size?:number}) {
     progress: <><rect x="3" y="13" width="3.2" height="7.5" rx=".7"/><rect x="10.4" y="8.8" width="3.2" height="11.7" rx=".7"/><rect x="17.8" y="3" width="3.2" height="17.5" rx=".7"/></>,
     sleep: <><path d="M3 15v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M4 10V6a1.4 1.4 0 0 1 1.4-1.4h13.2A1.4 1.4 0 0 1 20 6v4M2 19v-3c0-.6.4-1 1-1h18c.6 0 1 .4 1 1v3h-3v-1.5H5V19Z"/><path d="M8 8h2m4 0h2"/></>,
     send: <path d="m21 3-18 7.5 7 2.4 2.6 7.1L21 3Zm-10 9 5.3-4.8" fill="currentColor" strokeWidth="1.4"/>,
+    barcode: <path d="M4 5v14M7 5v14M9.5 5v14M12 5v14M15 5v10M18 5v14M21 5v14M15 17v2" />,
   }
   if (Object.hasOwn(drawn,name)) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawn[name as keyof typeof drawn]}</svg>
@@ -44,7 +45,8 @@ export function Icon({name, size=20}: {name:Glyph;size?:number}) {
   if (name === 'protein') {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 13c.9-2.4 1.3-4.6 2.3-6.3l1.9-3.1a2 2 0 0 1 2.1-.9l2.7.7a1.6 1.6 0 0 1 .8 2.6l-1 1.2-2.7-.7-1.5 3.5m.1 2.4c1.2-1.4 3.2-1.5 4.9-.6 1.4-.9 4.7-.4 5.3 1.8.6 2.5-2 5.2-5.4 6.1-2.7.7-7.5 1.2-11.1-.3-1.9-.8-2.1-3.5-1.1-5.5l2-4.1"/></svg>
   }
-  const Component = icons[name]
+  if (!(name in icons)) return null
+  const Component = icons[name as keyof typeof icons]
   return <Component size={size} stroke={1.65} aria-hidden="true" />
 }
 export const asset = (name: string) => import.meta.env.BASE_URL + 'assets/' + name

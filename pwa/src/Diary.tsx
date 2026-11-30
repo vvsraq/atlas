@@ -16,7 +16,6 @@ export function EnergyPanel({ totals, targets, burned, openTargets }: {
   totals: Totals; targets: EffectiveTargets; burned?: number; openTargets: () => void
 }) {
   const energy = energySummary(totals.calories, targets.calories, burned)
-  const source = energy.target === undefined ? undefined : targets.source.calories
   return <section className="panel energy" aria-label="Energy">
     <SectionTitle title="Energy" />
     <dl className="energy-grid">
@@ -29,8 +28,8 @@ export function EnergyPanel({ totals, targets, burned, openTargets }: {
     </dl>
     <Bar value={barPercent(energy.consumed, energy.target)} empty={energy.target === undefined} />
     {energy.target === undefined
-      ? <p className="form-note">Add your height, weight, age and activity to see an estimated target.</p>
-      : <p className="form-note">{source === 'calculated' ? 'Estimated from your measurements. ' : source === 'edited' ? 'Edited target. ' : ''}Not medical advice.</p>}
+      ? <p className="form-note">No calorie goal yet. Set your own if you want one.</p>
+      : <p className="form-note">Goal saved in this journal.</p>}
     <button className="text-button" onClick={openTargets}>{energy.target === undefined ? 'Set up targets' : 'Edit targets'}</button>
   </section>
 }
@@ -114,7 +113,7 @@ export function MicroPanel({ meals, targets, openTargets }: { meals: Meal[]; tar
         })}
       </ul>
     </div>)}
-    <p className="form-note">{hasTargets ? 'Percent of an adult reference value. General figures, not personal requirements or medical advice.' : 'Add your measurements to see each value as a percent of a reference value.'}</p>
+    <p className="form-note">{hasTargets ? 'Percents use goals you typed.' : 'Amounts are what your foods listed. Set a goal if you want a percent.'}</p>
     {!hasTargets && <button className="text-button" onClick={openTargets}>Set up targets</button>}
   </section>
 }
