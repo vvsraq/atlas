@@ -3,7 +3,7 @@ import { markDone } from './fixtures.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = page => page.getByRole('dialog')
-const settings = page => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'You' })
+const settings = page => page.getByRole('link', { name: 'Profile and settings' })
 
 async function skipSetup(page) {
   await page.goto('./')
@@ -30,8 +30,9 @@ test('complete setup, edit every answer in You and keep changes after reload', a
   await page.goto('./')
   // Every setup answer is optional, and theme is separate from Simple / Detailed.
   await expect(button(page, 'Continue')).toBeEnabled()
+  await page.getByText('Training preferences and theme', { exact: true }).click()
   await page.getByRole('radio', { name: /^Just starting/ }).check()
-  await page.getByRole('radio', { name: /^Detailed/ }).check()
+  await page.getByRole('radio', { name: /^Expert/ }).check()
   await page.getByRole('radio', { name: /^Light/ }).check()
   await button(page, 'Continue').click()
   await expect(page.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('value', '2')
@@ -59,13 +60,15 @@ test('complete setup, edit every answer in You and keep changes after reload', a
   await expect(button(page, 'Monday')).toHaveAttribute('aria-pressed', 'false')
   await expect(button(page, 'Thursday')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Redo setup').click()
+  await page.getByText('Training preferences and theme', { exact: true }).click()
   await expect(page.getByRole('radio', { name: /A while/ })).toBeChecked()
   await button(page, 'Cancel setup').click()
-  await expect(page.getByRole('heading', { name: 'You' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
 })
 
 test('the schedule question is optional and a first plan can open the logger', async ({ page }) => {
   await page.goto('./')
+  await page.getByText('Training preferences and theme', { exact: true }).click()
   await page.getByRole('radio', { name: /Just starting/ }).check()
   await button(page, 'Continue').click()
   await button(page, 'Skip this one').click()
@@ -160,11 +163,11 @@ test('system theme follows the device, manual theme persists, and both maskable 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await settings(page).click()
   await page.getByLabel('Theme').selectOption('Light')
-  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(250, 250, 252)')
   await page.reload()
   await expect(page.getByLabel('Theme')).toHaveValue('Light')
   await page.getByLabel('Theme').selectOption('Dark')
-  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(11, 11, 15)')
   const url = await page.locator('link[rel="manifest"]').evaluate(link => link.href)
   const response = await request.get(url)
   const manifest = await response.json()
@@ -176,7 +179,8 @@ test('system theme follows the device, manual theme persists, and both maskable 
 test('Library disclosure and cross-links work in light mode, then add the exercise to a draft', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await skipSetup(page)
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('tab', { name: 'Library' }).click()
+  await page.getByRole('tab', { name: 'Workouts' }).click()
+  await page.getByRole('link', { name: 'Exercise Library', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Search exercises' }).fill('face pull')
   await page.getByLabel('Equipment').selectOption('cable')
   const result = page.getByRole('link', { name: /^Face pull/ })

@@ -2,7 +2,26 @@ import { initialState, type Journal, type State } from './data.ts'
 import { splits, weekdays } from './training/splits.ts'
 
 export const interfaceSettingsKey = 'atlas.os.interface.v1'
-export const themes = ['System', 'Light', 'Dark'] as const
+export const themes = ['System', 'Light', 'Dark', 'Gold & Red', 'Black & Purple', 'White & Blue'] as const
+
+export const themeCanvas: Record<string, string> = {
+  light: '#FAFAFC',
+  dark: '#0B0B0F',
+  'gold-red': '#14080C',
+  'black-purple': '#000000',
+  'white-blue': '#F4F7FB',
+}
+
+/** The attribute and status-bar color for a saved theme. System follows the device. */
+export function themeChoice(theme: typeof themes[number], prefersLight: boolean) {
+  const attribute = theme === 'Gold & Red' ? 'gold-red'
+    : theme === 'Black & Purple' ? 'black-purple'
+    : theme === 'White & Blue' ? 'white-blue'
+    : theme === 'Light' || (theme === 'System' && prefersLight) ? 'light'
+    : 'dark'
+  const lightBar = attribute === 'light' || attribute === 'white-blue'
+  return { attribute, canvas: themeCanvas[attribute], statusBar: lightBar ? 'default' : 'black-translucent' }
+}
 export const modes = ['Simple', 'Detailed'] as const
 export const experienceLevels = ['Just starting', 'A while', 'Years'] as const
 export type InterfaceSettings = {

@@ -1,0 +1,122 @@
+:root {
+  color-scheme: dark;
+  --canvas: #0b0b0f;
+  --surface: #121218;
+  --raised: #1c1c25;
+  --ink: #f8f8fc;
+  --muted: #b8b8c5;
+  --dim: #9898a9;
+  --line: #2d2d38;
+  --border: #595966;
+  --accent: #a5a6f6;
+  --accent-ink: #151529;
+  --focus-ring: var(--accent);
+  --muscle-primary: #a48bf6;
+  --muscle-secondary: #d6c8f0;
+  --figure: #303039;
+  --figure-line: #585866;
+  --figure-seam: #1b1b24;
+  --card-radius: 22px;
+  --control-radius: 12px;
+  --space: 8px;
+  --gutter: 16px;
+  --touch: 44px;
+  --nav: 65px;
+  --nav-bottom: var(--bottom-safe);
+  --nav-space: calc(var(--nav) + var(--nav-bottom));
+  --nav-glass: var(--canvas);
+  --nav-highlight: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-2: color-mix(in srgb, var(--accent) 62%, var(--ink));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #fafafc;
+  --surface: #fff;
+  --raised: #ededf4;
+  --ink: #13131b;
+  --muted: #525260;
+  --dim: #646474;
+  --line: #d9d9e4;
+  --border: #888899;
+  --accent: #5052b1;
+  --accent-ink: #fff;
+  --muscle-primary: #5556b8;
+  --muscle-secondary: #9d8bcb;
+  --figure: #dbdbe5;
+  --figure-line: #838392;
+  --figure-seam: #f8f8fc;
+  --accent-2: #2f6f8f;
+}
+
+/* Gold & Red: dark ground, gold for actions, red as the second accent. */
+:root[data-theme="gold-red"] {
+  color-scheme: dark;
+  --canvas: #14080c;
+  --surface: #1e1014;
+  --raised: #2c181e;
+  --ink: #fff6ea;
+  --muted: #f0d7c0;
+  --dim: #d7b89a;
+  --line: #4a2c32;
+  --border: #a07868;
+  --accent: #f0c36a;
+  --accent-2: #ff6b6b;
+  --accent-ink: #2a1408;
+  --focus-ring: #f0c36a;
+  --muscle-primary: #f0c36a;
+  --muscle-secondary: #ffb4a8;
+  --figure: #3a2228;
+  --figure-line: #a07868;
+  --figure-seam: #14080c;
+  --nav-glass: #14080c;
+  --nav-highlight: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Black & Purple: true black with a light purple accent. */
+:root[data-theme="black-purple"] {
+  color-scheme: dark;
+  --canvas: #000000;
+  --surface: #0c0c10;
+  --raised: #17171e;
+  --ink: #f7f4ff;
+  --muted: #d4ccea;
+  --dim: #b3a9c9;
+  --line: #2a2a34;
+  --border: #7d7694;
+  --accent: #c9a6ff;
+  --accent-2: #8d74ff;
+  --accent-ink: #1a1028;
+  --focus-ring: #c9a6ff;
+  --muscle-primary: #c9a6ff;
+  --muscle-secondary: #e4d6ff;
+  --figure: #1c1c24;
+  --figure-line: #7d7694;
+  --figure-seam: #000000;
+  --nav-glass: #000000;
+  --nav-highlight: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* White & Blue: light ground, blue actions, dark text. */
+:root[data-theme="white-blue"] {
+  color-scheme: light;
+  --canvas: #f4f7fb;
+  --surface: #ffffff;
+  --raised: #e6eef8;
+  --ink: #0e1a2b;
+  --muted: #31445c;
+  --dim: #3e5270;
+  --line: #d3deea;
+  --border: #5d738c;
+  --accent: #1d4ed8;
+  --accent-2: #0f6e56;
+  --accent-ink: #ffffff;
+  --focus-ring: #1d4ed8;
+  --muscle-primary: #1d4ed8;
+  --muscle-secondary: #6d89c7;
+  --figure: #d5deea;
+  --figure-line: #5d738c;
+  --figure-seam: #f4f7fb;
+  --nav-glass: #f4f7fb;
+  --nav-highlight: color-mix(in srgb, var(--accent) 14%, transparent);
+}

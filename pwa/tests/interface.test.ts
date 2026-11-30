@@ -3,7 +3,7 @@ import test from 'node:test'
 import { decodeBackup, encodeBackup } from '../src/backup.ts'
 import { initialState, loadState, storageKey, type Workout } from '../src/data.ts'
 import { exerciseByName } from '../src/exercises/query.ts'
-import { defaultInterfaceSettings, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, plannedWeek } from '../src/interfaceSettings.ts'
+import { defaultInterfaceSettings, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, plannedWeek, themeChoice } from '../src/interfaceSettings.ts'
 import { mergeSavedWorkout, validateFinishedWorkout } from '../src/session.ts'
 import { countRecordsInRange, personalRecords } from '../src/workoutRecords.ts'
 
@@ -11,6 +11,17 @@ const oldWorkout: Workout = {
   id: 'old', day: '2025-11-25', name: 'Synthetic workout',
   sets: [{ id: 'old-set', exercise: 'Bench press', reps: 8, weight: 40 }],
 }
+
+test('named themes keep a canvas color and the current dark look stays the default', () => {
+  assert.equal(defaultInterfaceSettings().theme, 'System')
+  assert.deepEqual(themeChoice('System', false), { attribute: 'dark', canvas: '#0B0B0F', statusBar: 'black-translucent' })
+  assert.equal(themeChoice('System', true).attribute, 'light')
+  assert.equal(themeChoice('Light', false).canvas, '#FAFAFC')
+  assert.equal(themeChoice('Gold & Red', true).canvas, '#14080C')
+  assert.equal(themeChoice('Black & Purple', false).canvas, '#000000')
+  assert.equal(themeChoice('White & Blue', false).statusBar, 'default')
+  assert.equal(loadInterfaceSettings({ getItem: () => '{"version":1,"setupDone":true,"theme":"Gold & Red","mode":"Detailed","experience":"","days":[]}' }).theme, 'Gold & Red')
+})
 
 test('settings default on upgrade with no settings key and recover from corruption', () => {
   const old = initialState()

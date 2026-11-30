@@ -2,18 +2,17 @@
 export const tabs = [
   {route: '', label: 'Home', icon: 'home'},
   {route: 'workouts', label: 'Workouts', icon: 'workouts'},
-  {route: 'library', label: 'Library', icon: 'search'},
-  {route: 'friends', label: 'Friends', icon: 'friends'},
-  {route: 'settings', label: 'You', icon: 'profile'},
+  {route: 'nutrition', label: 'Nutrition', icon: 'nutrition'},
+  {route: 'progress', label: 'Progress', icon: 'progress'},
+  {route: 'alfred', label: 'Alfred', icon: 'chat'},
 ] as const
 
 export type TabRoute = typeof tabs[number]['route']
 
-/** The tab a screen belongs to. Screens without a tab (Nutrition, Progress, Alfred) return their own route. */
+/** The tab a screen belongs to. Nested exercise and training screens belong to Workouts. */
 export function tabForScreen(screen: string): string {
   if (screen === 'steps' || screen === 'calories') return ''
-  if (screen === 'anatomy' || screen === 'training') return 'workouts'
-  if (screen === 'profile') return 'settings'
+  if (screen === 'anatomy' || screen === 'training' || screen === 'library') return 'workouts'
   return screen
 }
 

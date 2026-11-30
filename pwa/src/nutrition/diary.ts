@@ -25,6 +25,21 @@ export function slotForTime(date = new Date()): MealSlot {
   return 'snacks'
 }
 
+/** Latest logged foods, one per name, newest day first. */
+export function recentMeals(meals: readonly Meal[], limit = 8): Meal[] {
+  const seen = new Set<string>()
+  const sorted = [...meals].sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id))
+  const result: Meal[] = []
+  for (const meal of sorted) {
+    const key = meal.name.trim().toLowerCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    result.push(meal)
+    if (result.length >= limit) break
+  }
+  return result
+}
+
 export type SlotGroup = { slot: MealSlot; meals: Meal[]; totals: Totals }
 export function groupBySlot(meals: readonly Meal[]): SlotGroup[] {
   return mealSlots.map(slot => {

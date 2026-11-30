@@ -9,7 +9,7 @@ test('browse Nutrition Learn and return to the food log', async ({ page }) => {
   await page.getByRole('link', { name: 'Learn', exact: true }).click()
   await expect(title(page, 'Nutrition Learn')).toBeFocused()
   await expect(page.getByText(notice, { exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Nutrition', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('tab', { name: 'Nutrition', exact: true })).toHaveAttribute('aria-selected', 'true')
 
   const search = page.getByRole('searchbox', { name: 'Search topics' })
   const category = page.getByRole('combobox', { name: 'Category', exact: true })

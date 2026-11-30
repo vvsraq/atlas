@@ -118,7 +118,8 @@ test('clear an empty filtered list, then follow a muscle group and reload the ex
 test('quick filters, keyboard focus and every exercise cross-link preserve the list at 375px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 })
   await page.goto('./#/workouts')
-  await nav(page, 'Library').click()
+  await nav(page, 'Workouts').click()
+  await page.getByRole('link', { name: 'Exercise Library', exact: true }).click()
   const title = name => page.getByRole('heading', { name, exact: true, level: 1 })
   const search = page.getByRole('searchbox', { name: 'Search exercises' })
   const results = page.getByRole('region', { name: 'Exercise results' })

@@ -19,8 +19,8 @@ for (const width of [320, 390]) {
       const editor = page.getByRole('dialog')
       const first = editor.getByRole('group', { name: 'Set 1', exact: true })
       const second = editor.getByRole('group', { name: 'Set 2', exact: true })
-      const ink = theme === 'Dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)'
-      const canvas = theme === 'Dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)'
+      const ink = theme === 'Dark' ? 'rgb(165, 166, 246)' : 'rgb(80, 82, 177)'
+      const canvas = theme === 'Dark' ? 'rgb(21, 21, 41)' : 'rgb(255, 255, 255)'
       const outline = `${ink} 0px 0px 0px 2px inset`
       const completed = editor.locator('.set-completed-mark')
 

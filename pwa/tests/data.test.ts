@@ -31,7 +31,7 @@ test('Alfred reports recorded hydration and calories and handles missing entries
   assert.match(summarize(journal,demoDay,'How much water did I log?'),/no hydration/)
   journal.days[demoDay]={sleep:7.75,water:.25}
   journal.meals=[{id:'meal-1',name:'Test meal',day:demoDay,calories:120,protein:8}]
-  assert.match(summarize(journal,demoDay,'How much hydration did I log?'),/0\.25 gallons/)
+  assert.match(summarize(journal,demoDay,'How much hydration did I log?'),/32 fl oz/)
   assert.match(summarize(journal,demoDay,'How much sleep?'),/7\.75 hours/)
   assert.match(summarize(journal,demoDay,'How many calories did I log?'),/120 recorded kcal/)
   assert.match(summarize(journal,demoDay,'How much protein?'),/8 g/)

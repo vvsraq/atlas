@@ -24,28 +24,6 @@ async function checkFields(scope) {
   }
 }
 
-function rgbColors(value) {
-  return [...value.matchAll(/(rgba?|color)\(\s*(?:srgb\s+)?([\d.]+)(%?)[ ,]+([\d.]+)%?[ ,]+([\d.]+)%?[^)]*\)/g)]
-    .map(([, syntax, red, percent, green, blue]) => {
-      const scale = percent ? 100 : syntax === 'color' ? 1 : 255
-      return [red, green, blue].map(channel => Number(channel) / scale)
-    })
-}
-
-function isGray(rgb) {
-  return Math.max(...rgb) - Math.min(...rgb) <= 1 / 255
-}
-
-function isBlue([r, g, b]) {
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const delta = max - min
-  if (!delta || delta / (1 - Math.abs(max + min - 1)) <= 0.2) return false
-  const sector = max === r ? (g - b) / delta : max === g ? 2 + (b - r) / delta : 4 + (r - g) / delta
-  const hue = (sector * 60 + 360) % 360
-  return hue >= 200 && hue <= 290
-}
-
 const focusStyle = locator => locator.evaluate(node => {
   const { outlineStyle, outlineWidth, outlineColor, borderColor, boxShadow } = getComputedStyle(node)
   return { outlineStyle, outlineWidth, outlineColor, borderColor, boxShadow }
@@ -79,7 +57,7 @@ test('journal screens and editors have iPhone-safe field sizes', async ({ page }
   await checkFields(page.getByRole('dialog'))
 })
 
-test('system-first type uses a self-hosted Inter fallback and a bold wordmark', async ({ page }) => {
+test('system-first type uses a self-hosted Inter fallback and the Ridgeline mark', async ({ page }) => {
   await visit(page)
   const font = await page.locator('body').evaluate(async body => {
     const faces = await document.fonts.load('700 26px Inter')
@@ -90,17 +68,15 @@ test('system-first type uses a self-hosted Inter fallback and a bold wordmark', 
   expect(font.interLoaded).toBe(true)
   for (const route of ['', 'alfred']) {
     await visit(page, route)
-    const wordmark = await page.locator('.wordmark').evaluate(node => {
-      const { fontWeight, transform } = getComputedStyle(node)
-      return { weight: Number(fontWeight), transform }
-    })
-    expect(wordmark.weight).toBeGreaterThanOrEqual(600)
-    expect(wordmark.transform).toBe('none')
+    const mark = page.locator('.wordmark img')
+    await expect(mark).toHaveAttribute('src', /ridgeline-mark\.png$/)
+    await expect(mark).toBeVisible()
+    expect(await mark.evaluate(node => node.naturalWidth)).toBeGreaterThan(0)
   }
 })
 
 for (const theme of ['light', 'dark']) {
-  test(`pointer, field and keyboard focus are monochrome in ${theme} mode`, async ({ page }) => {
+  test(`pointer, field and keyboard focus use the Atlas palette in ${theme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     const editor = await openWorkout(page)
     const field = editor.getByLabel('Workout name')
@@ -120,18 +96,21 @@ for (const theme of ['light', 'dark']) {
     await addSet.focus()
     const pointerButton = await focusStyle(addSet)
     expect(pointerButton.outlineStyle).toBe('none')
-    for (const style of [focused, pointerButton]) {
-      expect(rgbColors([style.outlineColor, style.borderColor, style.boxShadow].join(' ')).some(isBlue)).toBe(false)
-    }
-    const accents = await root.evaluate(node => {
-      const { accentColor, caretColor } = getComputedStyle(node)
-      return [accentColor, caretColor]
+    const palette = await root.evaluate(node => {
+      const styles = getComputedStyle(node)
+      const colors = Object.fromEntries(['--accent', '--ink', '--focus-ring'].map(token => {
+        const sample = document.createElement('span')
+        sample.style.color = 'var(' + token + ')'
+        document.body.append(sample)
+        const color = getComputedStyle(sample).color
+        sample.remove()
+        return [token, color]
+      }))
+      return { accent: styles.accentColor, caret: styles.caretColor, colors }
     })
-    for (const color of accents) {
-      const channels = rgbColors(color)
-      expect(channels).toHaveLength(1)
-      expect(isGray(channels[0])).toBe(true)
-    }
+    expect(palette.accent).toBe(palette.colors['--accent'])
+    expect(palette.caret).toBe(palette.colors['--ink'])
+    expect(focused.borderColor).toBe(palette.colors['--ink'])
 
     await page.keyboard.press('Tab')
     const finish = button(editor, 'Finish workout')
@@ -140,13 +119,12 @@ for (const theme of ['light', 'dark']) {
     expect(keyboard.outlineStyle).toBe('solid')
     expect(parseFloat(keyboard.outlineWidth)).toBeGreaterThan(0)
     expect(parseFloat(keyboard.outlineWidth)).toBeLessThanOrEqual(2)
-    expect(rgbColors(keyboard.outlineColor)).toHaveLength(1)
-    expect(isGray(rgbColors(keyboard.outlineColor)[0])).toBe(true)
+    expect(keyboard.outlineColor).toBe(palette.colors['--focus-ring'])
   })
 }
 
 const routes = {
-  '': 'Home', workouts: 'Workouts', library: 'Exercise Library', friends: 'Friends', settings: 'You',
+  '': 'Home', workouts: 'Workouts', library: 'Exercise Library', friends: 'Friends', settings: 'Settings',
   nutrition: 'Nutrition', progress: 'Progress', alfred: 'Alfred', steps: 'Steps',
   calories: 'Calories', profile: 'Profile',
 }
@@ -174,7 +152,7 @@ for (const width of [390, 320]) {
             const bounds = card.getBoundingClientRect()
             // Calories deliberately puts its unit on a separate line.
             const range = document.createRange()
-            const number = node.firstChild
+            const number = node.querySelector('[aria-hidden="true"]')?.firstChild ?? node.firstChild
             range.selectNodeContents(number)
             const unit = node.querySelector('small')
             const rects = [...range.getClientRects()]
@@ -183,7 +161,7 @@ for (const width of [390, 320]) {
               rects.push(...range.getClientRects())
             }
             return {
-              text: node.textContent,
+              text: number.textContent,
               wraps: rects.length > (unit ? 2 : 1),
               overflows: node.scrollWidth > node.clientWidth || card.scrollWidth > card.clientWidth
                 || rects.some(rect => rect.left < bounds.left || rect.right > bounds.right),
@@ -277,7 +255,7 @@ for (const width of [390, 320]) {
         if (font === 'wide') {
           await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important }' })
         }
-        const headingNode = page.getByRole('heading', { level: 1, name: 'You', exact: true })
+        const headingNode = page.getByRole('heading', { level: 1, name: 'Settings', exact: true })
         const [heading] = await typography(headingNode)
         expect(heading.weight).toBeGreaterThanOrEqual(700)
         for (const name of ['Theme', 'Logging mode', 'Lifting experience']) {
