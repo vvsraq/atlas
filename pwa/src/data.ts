@@ -1,6 +1,8 @@
 import type { MealSlot } from './nutrition/diary.ts'
 import type { Micros } from './nutrition/micronutrients.ts'
 import type { BodyProfile, TargetOverrides } from './nutrition/targets.ts'
+import { hydrationTotal, waterLabel, type HydrationSettings, type WaterEntry, type WaterUnit } from './nutrition/hydration.ts'
+import type { Food, Recipe } from './nutrition/savedFoods.ts'
 export const demoDay = '2025-11-25'
 export const storageKey = 'atlas.os.react.v1'
 export const nutrients = ['calories', 'protein', 'carbs', 'fat'] as const
@@ -11,9 +13,12 @@ export type Goals = Totals & {steps: number; sleep: number; water: number}
 export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string; slot?: MealSlot; micros?: Micros; source?: 'barcode'}
 export type SetRecord = {id: string; exercise: string; reps: number; weight: number; rir?: number}
 export type Workout = {id: string; day: string; name: string; sets: SetRecord[]}
-export type DayLog = {steps?: number; sleep?: number; water?: number; burned?: number}
+export type DayLog = {steps?: number; sleep?: number; water?: number; burned?: number; waterEntries?: WaterEntry[]}
 export type Chat = {id: string; prompt: string; response: string; time: string}
-export type Journal = {meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]}
+export type Journal = {
+  meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]
+  foods?: Food[]; recipes?: Recipe[]; hydration?: HydrationSettings
+}
 export type Profile = {name: string; handle: string; bio: string; photo?: string}
 export type State = {
   demo: boolean; sample: Journal; personal: Journal; profile: Profile;
@@ -95,7 +100,7 @@ export function saveEntry<T extends {id:string}>(list: T[], entry: T) {
 }
 export const removeEntry = <T extends {id:string}>(list:T[], id:string) => list.filter(item => item.id !== id)
 
-export function summarize(journal: Journal, day: string, prompt: string) {
+export function summarize(journal: Journal, day: string, prompt: string, waterUnit: WaterUnit = journal.hydration?.unit ?? 'oz') {
   const meals = journal.meals.filter(meal => meal.day === day)
   const workouts = journal.workouts.filter(workout => workout.day === day)
   const log = journal.days[day] ?? {}
@@ -113,7 +118,9 @@ export function summarize(journal: Journal, day: string, prompt: string) {
       `There are no meals recorded for ${formatDate(day)}. You can add one from Nutrition.`
   }
   if (/hydration|water/.test(query)) {
-    return log.water === undefined ? 'There is no hydration entry for this date. You can record one from Home.' : `You recorded ${formatNumber(log.water)} gallons for ${formatDate(day)}.`
+    return log.water === undefined && !log.waterEntries?.length
+      ? 'There is no hydration entry for this date. You can record one from Home or Nutrition.'
+      : `You recorded ${waterLabel(hydrationTotal(log), waterUnit)} for ${formatDate(day)}.`
   }
   if (/sleep|recovery/.test(query)) {
     return log.sleep === undefined ? 'There is no sleep entry for this date. You can record one from Home.' : `You recorded ${formatNumber(log.sleep)} hours of sleep for ${formatDate(day)}.`

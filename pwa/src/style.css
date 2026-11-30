@@ -790,15 +790,15 @@ main h1[tabindex="-1"]:focus { outline:none; }
 
 /* 2.5 daily diary */
 .sheet select { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 17px; }
-.energy, .macro-bars, .micro-panel { padding: 8px 12px 12px; }
-.energy .section-title, .macro-bars .section-title, .micro-panel .section-title { padding-inline: 0; }
+:is(.energy, .hydration, .macro-bars, .micro-panel) { padding: 8px 12px 12px; }
+:is(.energy, .hydration, .macro-bars, .micro-panel) .section-title { padding-inline: 0; }
 .energy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 4px 0 10px; }
 .energy-grid > div { min-width: 0; }
 .energy-grid dt { color: var(--muted); font-size: 14px; }
 .energy-grid dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .energy-grid small { font-size: 14px; font-weight: 400; color: var(--muted); }
-.energy .form-note, .micro-panel .form-note { margin: 8px 0 2px; }
-.energy .text-button, .micro-panel .text-button { margin-top: 4px; min-height: 44px; }
+:is(.energy, .hydration, .micro-panel) .form-note { margin: 8px 0 2px; }
+:is(.energy, .hydration, .micro-panel) .text-button { margin-top: 4px; min-height: 44px; }
 .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .bar > span { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
 .bar[data-empty] { background: transparent; border: 1px dashed var(--border); }
@@ -821,3 +821,13 @@ main h1[tabindex="-1"]:focus { outline:none; }
 .micro-fields summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .estimate { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow-wrap: anywhere; }
 .estimate small { color: var(--muted); font-size: 14px; }
+
+.nutrition-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nutrition-sheet-stack { display: grid; gap: 10px; }
+.nutrition-saved-row, .nutrition-library-row { border-top: 1px solid var(--line); padding-block: 8px; overflow-wrap: anywhere; }
+.nutrition-saved-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.nutrition-saved-row small, .copy-meals small { display: block; color: var(--muted); }
+.nutrition-library-row .nutrition-actions { margin-top: 6px; }
+.nutrition-sheet-stack h3, .recipe-item legend, .copy-meals li { overflow-wrap: anywhere; }
+.copy-meals { display: grid; gap: 8px; margin: 0; padding-inline-start: 24px; }
+.sheet input[type="date"] { display: block; min-width: 0; }

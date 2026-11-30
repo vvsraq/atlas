@@ -4,6 +4,7 @@ import { nutrients, type State } from './data.ts'
 import { isSlot } from './nutrition/diary.ts'
 import { microKeys } from './nutrition/micronutrients.ts'
 import { validBody, validOverrides } from './nutrition/targets.ts'
+import { maxIngredients, maxServings } from './nutrition/savedFoods.ts'
 
 const format = 'atlas-os-backup'
 const version = 1
@@ -45,13 +46,25 @@ function goals(value: unknown) {
   return record(value) && goalKeys.every(key => amount(value[key]))
 }
 
+const boundedAmount = (value: unknown, max: number) => amount(value) && Number(value) <= max
+const validMicros = (value: unknown, max = Infinity) => value === undefined ||
+  (record(value) && Object.entries(value).every(([key, quantity]) => (microKeys as string[]).includes(key) && boundedAmount(quantity, max)))
+const positive = (value: unknown, max: number) => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max
+const validFood = (food: Record<string, unknown>) => nonBlank(food.id) && nonBlank(food.name) &&
+  nonBlank(food.serving) && nutrients.every(key => food[key] === undefined || boundedAmount(food[key], 100_000)) &&
+  validMicros(food.micros, 100_000)
+const validRecipe = (recipe: Record<string, unknown>) => nonBlank(recipe.name) && positive(recipe.yield, maxServings) &&
+  Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0 && recipe.ingredients.length <= maxIngredients &&
+  recipe.ingredients.every(item => record(item) && record(item.food) && validFood(item.food) && positive(item.servings, maxServings)) &&
+  new Set(recipe.ingredients.map(item => item.food.id)).size === recipe.ingredients.length
+
 function journal(value: unknown) {
   if (!record(value) || !record(value.days)) return false
   const meals = items(value.meals, meal => (
     dayKey(meal.day) && nonBlank(meal.name) && nutrients.every(key => absentOrAmount(meal[key])) &&
     (meal.photo === undefined || (typeof meal.photo === 'string' && ['breakfast.webp', 'lunch.webp', 'dinner.webp'].includes(meal.photo))) &&
     (meal.slot === undefined || isSlot(meal.slot)) && (meal.source === undefined || meal.source === 'barcode') &&
-    (meal.micros === undefined || (record(meal.micros) && Object.entries(meal.micros).every(([key, value]) => (microKeys as string[]).includes(key) && amount(value))))
+    validMicros(meal.micros)
   ))
   const workouts = items(value.workouts, workout => (
     dayKey(workout.day) && nonBlank(workout.name) && Array.isArray(workout.sets) &&
@@ -61,10 +74,16 @@ function journal(value: unknown) {
     ))
   ))
   const days = Object.entries(value.days).every(([date, entry]) => (
-    dayKey(date) && record(entry) && ['steps', 'sleep', 'water', 'burned'].every(key => absentOrAmount(entry[key]))
+    dayKey(date) && record(entry) && ['steps', 'sleep', 'water', 'burned'].every(key => absentOrAmount(entry[key])) &&
+    (entry.waterEntries === undefined || items(entry.waterEntries, item => positive(item.ml, 100_000)))
   ))
   const chats = items(value.chats, chat => text(chat.prompt) && text(chat.response) && text(chat.time))
-  return meals && workouts && days && chats
+  const hydration = value.hydration
+  return meals && workouts && days && chats &&
+    (value.foods === undefined || items(value.foods, validFood)) &&
+    (value.recipes === undefined || items(value.recipes, validRecipe)) &&
+    (hydration === undefined || record(hydration) && (hydration.unit === 'oz' || hydration.unit === 'ml') &&
+      (hydration.targetMl === undefined || hydration.targetMl === 0 || positive(hydration.targetMl, 100_000)))
 }
 
 function validState(value: unknown): value is State {

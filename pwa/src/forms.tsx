@@ -4,6 +4,7 @@ import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } fro
 import { equipmentLabels } from './exercises/catalog'
 import { suggestExercises } from './exercises/query'
 import { Icon } from './scene'
+import { fromWaterMl, toWaterMl, type HydrationSummary } from './nutrition/hydration'
 import { mealSlots, slotForTime, slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs, microGroups, type Micros } from './nutrition/micronutrients'
 import { activityLabels, activityLevels, calculateTargets, cmPerInch, goalChoices, goalLabels as bodyGoalLabels, lbPerKg, limits, macroKeys, sexLabels, sexes, validBody, type Activity, type BodyProfile, type GoalChoice, type Sex, type TargetOverrides, type UnitSystem } from './nutrition/targets'
@@ -31,7 +32,7 @@ const submit=(event:FormEvent<HTMLFormElement>) => {
   return new FormData(event.currentTarget)
 }
 const nutrientLabels={calories:'Calories (kcal)',protein:'Protein (g)',carbs:'Carbs (g)',fat:'Fats (g)'}
-export const goalLabels={...nutrientLabels,steps:'Steps',sleep:'Sleep (hours)',water:'Hydration (gal)'}
+export const goalLabels={...nutrientLabels,steps:'Steps',sleep:'Sleep (hours)'}
 export function MealForm({day,meal,slot,onSave}:{day:string;meal?:Meal;slot?:MealSlot;onSave:(meal:Meal)=>void}) {
   const [error,setError]=useState('')
   const [id]=useState(()=>meal?.id??uid())
@@ -308,11 +309,24 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
   </form>
 }
 
-export function GoalForm({goals,demo,onSave}:{goals:Goals;demo:boolean;onSave:(goals:Goals)=>void}) {
-  const keys=(Object.keys(goalLabels) as (keyof Goals)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
-  return <form onSubmit={event=>{const form=submit(event);onSave({...goals,...Object.fromEntries(keys.map(key=>[key,numberValue(form,key)??0]))})}}>
+export function GoalForm({goals,demo,hydration,onSave}:{
+  goals:Goals; demo:boolean; hydration:HydrationSummary; onSave:(goals:Goals, waterTargetMl?:number)=>void
+}) {
+  const keys=(Object.keys(goalLabels) as (keyof typeof goalLabels)[]).filter(key=>demo||!nutrients.includes(key as typeof nutrients[number]))
+  const [{ unit, estimated, targetMl }] = useState(() => hydration)
+  const [initialWater] = useState(() => targetMl ? Number(fromWaterMl(targetMl, unit).toFixed(4)) : undefined)
+  return <form onSubmit={event=>{
+    const form=submit(event)
+    const water=numberValue(form,'water-target')
+    const waterTargetMl=water===initialWater?undefined:toWaterMl(water??0,unit)
+    onSave({...goals,...Object.fromEntries(keys.map(key=>[key,numberValue(form,key)??0]))},waterTargetMl)
+  }}>
     <p className="form-note">Leave a field blank to clear its goal.</p>
-    <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='water'?10:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>
+    <div className="form-grid">{keys.map(key=><label key={key}>{goalLabels[key]}<input name={key} type="number" min="0" max={key==='sleep'?24:key==='steps'?1000000:25000} step={key==='steps'?1:.01} inputMode={key==='steps'?'numeric':'decimal'} defaultValue={goals[key]||undefined}/></label>)}</div>
+    <label>Water goal ({unit === 'oz' ? 'fl oz' : 'mL'})
+      <input name="water-target" type="number" inputMode="decimal" min="0" max={fromWaterMl(100_000, unit)} step="any" defaultValue={initialWater}/>
+    </label>
+    {estimated && <p className="form-note">Estimated from body weight. Change this value to set your own water goal.</p>}
     <button className="primary" type="submit">Save Goals</button>
   </form>
 }
@@ -325,8 +339,8 @@ export function ProfileForm({profile,onSave}:{profile:Profile;onSave:(profile:Pr
     <button className="primary" type="submit">Save Profile</button>
   </form>
 }
-export function LogForm({kind,value,onSave,onClear}:{kind:'steps'|'sleep'|'water';value?:number;onSave:(value:number)=>void;onClear:()=>void}) {
-  const max={steps:1000000,sleep:24,water:10}
+export function LogForm({kind,value,onSave,onClear}:{kind:'steps'|'sleep';value?:number;onSave:(value:number)=>void;onClear:()=>void}) {
+  const max={steps:1000000,sleep:24}
   return <form onSubmit={event=>{const form=submit(event);const amount=numberValue(form,'quantity');if(amount!==undefined)onSave(amount)}}>
     <label>{goalLabels[kind]}<input name="quantity" type="number" inputMode={kind==='steps'?'numeric':'decimal'} min="0" max={max[kind]} step={kind==='steps'?1:.01} defaultValue={value} required/></label>
     <button className="primary" type="submit">Save Entry</button>
