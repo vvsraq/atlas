@@ -125,6 +125,12 @@ export function summarize(journal: Journal, day: string, prompt: string, waterUn
   if (/sleep|recovery/.test(query)) {
     return log.sleep === undefined ? 'There is no sleep entry for this date. You can record one from Home.' : `You recorded ${formatNumber(log.sleep)} hours of sleep for ${formatDate(day)}.`
   }
+  if (/last workout|last session|show my sets/.test(query)) {
+    const last = [...journal.workouts].reverse().sort((a, b) => b.day.localeCompare(a.day))[0]
+    if (!last) return 'There are no finished workouts in this journal yet.'
+    const moves = [...new Set(last.sets.map(set => set.exercise))]
+    return `Your last workout was ${last.name} on ${formatDate(last.day)}. You logged ${last.sets.length} ${last.sets.length === 1 ? 'set' : 'sets'} across ${moves.join(', ')}.`
+  }
   if (/workout|training|split/.test(query)) {
     return workouts.length ? `You saved ${workouts.map(workout => workout.name).join(', ')} on ${formatDate(day)}. Open Workouts to review your sets.` : 'There is no saved workout for this date. Open Workouts to start a session or browse your history.'
   }

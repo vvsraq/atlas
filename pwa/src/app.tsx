@@ -2,6 +2,7 @@ import { InterfaceSettingsScreen, Onboarding } from './Onboarding'
 import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, type InterfaceSettings } from './interfaceSettings'
 import { personalRecords, prHint } from './workoutRecords'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { Alfred } from './alfred'
 import { BarcodeScanner } from './BarcodeScanner'
 import { CopyDiary } from './CopyDiary'
@@ -28,7 +29,7 @@ import { slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs } from './nutrition/micronutrients'
 import { activeGoals, effectiveTargets } from './nutrition/targets'
 import { hydrationSummary, waterLabel } from './nutrition/hydration'
-import { Icon, Row, SectionTitle } from './scene'
+import { BrandMark, Calendar, Icon, Row, SectionTitle } from './scene'
 import { activeSession, emptySessions, loadSessions, incompleteSets, loggedSets, withoutIncompleteSets, mergeDraft, mergeSavedWorkout, putSession, saveSessions, sessionKey, validateFinishedWorkout, type DraftWorkout, type Sessions } from './session'
 import { Calories, Home, Nutrition, Profile, Steps } from './screens'
 import { BottomNav } from './BottomNav'
@@ -36,7 +37,6 @@ import { Friends } from './Friends'
 import { tabForScreen, tabs } from './navigation'
 import { appName } from './brand'
 
-const journalLinks = [{route:'nutrition',label:'Nutrition'},{route:'progress',label:'Progress'},{route:'alfred',label:'Alfred'}] as const
 const known=new Set(['','nutrition','steps','calories','profile','alfred','workouts','progress','library','anatomy','training','settings','friends'])
 const getRoute=()=>{
   const hash=window.location.hash.replace(/^#\/?/,'')
@@ -51,6 +51,14 @@ type LogKey = 'steps' | 'sleep'
 type Modal={kind:string; day?:string; movement?:JointAction; meal?:Meal; slot?:MealSlot; workout?:Workout; title?:string; message?:string; logKey?:LogKey; resumed?:boolean; exercise?:string; sets?:string[]}
 
 export function App() {
+  const reducedMotion = useReducedMotion()
+  const [collapsed, setCollapsed] = useState(false)
+  useEffect(() => {
+    const sync = () => setCollapsed(window.scrollY > 96)
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    return () => window.removeEventListener('scroll', sync)
+  }, [])
   const [state,setState]=useState(()=>loadState(localStorage))
   const [sessions,setSessions]=useState(()=>loadSessions(localStorage))
   const sessionBase=useRef(sessions)
@@ -182,7 +190,7 @@ export function App() {
     const applyTheme = () => {
       const light = settings.theme === 'Light' || (settings.theme === 'System' && media.matches)
       root.dataset.theme = light ? 'light' : 'dark'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#FFFFFF' : '#000000')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#FAFAFC' : '#0B0B0F')
     }
     applyTheme()
     media.addEventListener('change', applyTheme)
@@ -650,16 +658,24 @@ export function App() {
   </main>
 
   const sheet=renderModal()
-  return <div className={'app '+(current==='alfred'?'alfred-shell':'')} data-route={current||'home'} data-build={build}>
-    <header className="top"><a className="wordmark" href={link('')} aria-label={appName+' Home'}>{appName}</a><div>
-      <button aria-label="Notifications" className="icon-button" onClick={()=>action('notifications')}><Icon name="bell" size={21}/></button>
-      <a aria-label="Profile and settings" className="icon-button" href={link('settings')}><Icon name="settings" size={21}/></a>
-    </div></header>
-    <nav className="journal-nav" aria-label="Journal tools">
-      {journalLinks.map(item => <a key={item.route} aria-current={current === item.route ? 'page' : undefined}
-        href={link(item.route)} onClick={() => { if (item.route === 'alfred') setChatId('') }}>{item.label}</a>)}
-    </nav>
-    <main id="screen" ref={mainRef}>
+  const titles: Record<string, string> = {
+    '': 'Home', workouts: 'Workouts', nutrition: 'Nutrition', progress: 'Progress', alfred: 'Alfred',
+    library: 'Exercise Library', profile: 'Profile', settings: 'Settings', steps: 'Steps', calories: 'Calories',
+    anatomy: 'Anatomy', training: 'Training', friends: 'Friends',
+  }
+  return <MotionConfig reducedMotion="user"><div className={'app '+(current==='alfred'?'alfred-shell':'')} data-route={current||'home'} data-build={build}>
+    <header className="top" data-collapsed={collapsed || undefined}>
+      <a className="wordmark" href={link('')} aria-label={appName + ' Home'}><BrandMark /></a>
+      <span className="compact-title" aria-hidden="true">{titles[current]}</span>
+      <div>
+        <button aria-label="Notifications" className="icon-button" onClick={() => action('notifications')}><Icon name="bell" size={21} /></button>
+        <a aria-label="Profile and settings" className="icon-button" href={link('settings')}><Icon name="settings" size={21} /></a>
+      </div>
+    </header>
+    <motion.main id="screen" ref={mainRef} data-screen={route}
+      animate={route || 'home'}
+      variants={{ [route || 'home']: { opacity: [0.92, 1], y: reducedMotion ? 0 : [4, 0] } }}
+      transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 31 }}>
       {current==='' && <Home {...dashboard} hydration={hydration} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}
         hydration={hydration} openWater={()=>action('water')} openHydrationSettings={()=>action('hydration-settings')} openSavedFoods={()=>action('saved-foods')} openCopy={()=>action('copy-diary')}/>}
@@ -669,8 +685,14 @@ export function App() {
         redo={() => { window.scrollTo(0, 0); setSetup('redo') }} backup={() => action('privacy')} targets={() => action('targets')} targetsSet={Boolean(state.body)} switchJournal={() => action('mode')} hydration={() => action('hydration-settings')} />}
       {current==='friends' && <Friends person={person} history={workoutHistory} today={state.demo ? demoDay : today} detailed={detailed}/>}
       {current==='profile' && <Profile person={person} demo={state.demo} goals={goals} totals={totals} log={log} workoutCount={workoutHistory.length} onPhoto={onPhoto} action={action}/>}
-      {current==='alfred' && <Alfred demo={state.demo} name={person.name} chats={journal.chats} prompt={prompt} setPrompt={setPrompt} chat={journal.chats.find(item=>item.id===chatId)} send={send} openChat={setChatId} back={()=>setChatId('')} history={()=>action('chats')} info={info}/>}
+      {current === 'alfred' && <Alfred demo={state.demo} chats={journal.chats} prompt={prompt}
+        setPrompt={setPrompt} chat={journal.chats.find(item => item.id === chatId)} send={send}
+        back={() => setChatId('')} history={() => action('chats')} info={info}
+        workout={workoutHistory[0]} totals={meals.length ? totals : undefined}
+        openWorkout={() => { if (workoutHistory[0]) openWorkout(workoutHistory[0]) }}
+        openNutrition={() => go('nutrition')} />}
       {current==='workouts' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Workouts</h1></div>
+        <Calendar day={day} change={setPickedDay} />
         <section className="panel training"><div className="training-link"><span>{sessionCard?'In progress':state.demo?'Today’s Training':'Training'}</span><strong>{sessionCard?sessionCard.name.trim()||'Workout':state.demo?'Torso':'Start a Workout'}</strong><small>{sessionCard?sessionCard.logged?sessionCard.logged+' set'+(sessionCard.logged===1?'':'s')+' logged':'No sets logged yet':state.demo?'Back • Shoulders • Chest':'Record exercises and sets'}</small></div><button className={sessionCard?'start resume':'start'} onClick={()=>action('workout')}><Icon name="play" size={15}/>{sessionCard?'Resume workout':'Start workout'}</button></section>
         <section className="panel list">
           <Row icon="workouts" label="Exercise Library" arrow href="#/library"/>
@@ -708,11 +730,11 @@ export function App() {
           : undefined}
       />
       {current==='missing' && <div className="screen connecting"><h1>Page not found</h1><button className="start" onClick={()=>go('')}>Go Home</button></div>}
-    </main>
+    </motion.main>
     <footer className="mode-line"><button onClick={()=>action('mode')}>{state.demo?'Demo data':'My Journal · On this device'}</button>{current==='alfred'&&<span> · Local responses</span>}</footer>
     <BottomNav tabs={tabs} active={active} go={go} target="screen"/>
     {notice && <div className="toast" role="status">{notice}</div>}
     {!sheet&&storageError&&<div className="toast error" role="alert">{storageError}</div>}
     {sheet && <Sheet key={modal!.kind} title={sheet.title} close={close}>{storageError&&<p className="error" role="alert">{storageError}</p>}{sheet.content}</Sheet>}
-  </div>
+  </div></MotionConfig>
 }

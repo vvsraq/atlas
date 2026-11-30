@@ -1,4 +1,5 @@
 import { parseRir, personalRecords, prHint } from './workoutRecords'
+import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
@@ -12,14 +13,17 @@ import { sameDraft, validDraftSet, validateFinishedWorkout, type DraftSet, type 
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
+  const reduced = useReducedMotion()
   useEffect(()=>{
     const element=dialog.current
     element?.showModal()
     return ()=>element?.close()
   },[])
-  return <dialog ref={dialog} className="sheet" aria-labelledby="sheet-title" onCancel={event=>{event.preventDefault();close()}} onClick={event=>{if(event.target===event.currentTarget)close()}}>
-    <div className="sheet-body"><header><h2 id="sheet-title">{title}</h2><button aria-label="Close" className="icon-button" onClick={close}><Icon name="x" size={19}/></button></header>{children}</div>
-  </dialog>
+  return <motion.dialog ref={dialog} className="sheet"
+    initial={reduced ? false : { y: 28, opacity: 0.82 }} animate={{ y: 0, opacity: 1 }}
+    transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 270, damping: 30 }} aria-labelledby="sheet-title" onCancel={event=>{event.preventDefault();close()}} onClick={event=>{if(event.target===event.currentTarget)close()}}>
+    <div className="sheet-body"><span className="sheet-grabber" aria-hidden="true" /><header><h2 id="sheet-title">{title}</h2><button aria-label="Close" className="icon-button" onClick={close}><Icon name="x" size={19}/></button></header>{children}</div>
+  </motion.dialog>
 }
 
 const numberValue=(form:FormData,key:string) => {

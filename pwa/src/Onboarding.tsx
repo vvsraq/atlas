@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { experienceLevels, modes, plannedWeek, themes, type InterfaceSettings } from './interfaceSettings'
 import { weekdays } from './training/splits'
-import { Icon, asset } from './scene'
+import { BrandMark, Icon } from './scene'
 import { prHint } from './workoutRecords'
 
 const experienceNotes = ['Up to three exercises per planned workout.', 'Full exercise list in planned workouts.', 'Full exercise list in planned workouts.']
 const setupDefaults = 'Defaults: unknown experience (neutral guidance and full plans), Simple logging, System theme, and no scheduled days.'
+const modeLabels = ['Beginner', 'Expert']
 const modeNotes = ['Shows weight and reps.', 'Also shows reps left, personal records, weekly totals, and exercise aliases.']
 
-function Options<T extends string>({ label, values, value, notes, onChange }: {
+function Options<T extends string>({ label, values, value, notes, labels, onChange }: {
   label: string
   values: readonly T[]
   value: string
   notes?: readonly string[]
+  labels?: readonly string[]
   onChange: (value: T) => void
 }) {
   return (
@@ -21,7 +23,7 @@ function Options<T extends string>({ label, values, value, notes, onChange }: {
       {values.map((option, index) => (
         <label className="setup-option" key={option}>
           <input type="radio" checked={value === option} onChange={() => onChange(option)} name={label} />
-          <span>{option}{notes && <small>{notes[index]}</small>}</span>
+          <span>{labels?.[index] ?? option}{notes && <small>{notes[index]}</small>}</span>
           {value === option && <Icon name="check" size={18} />}
         </label>
       ))}
@@ -62,12 +64,13 @@ export function Onboarding({ settings, finish, cancel }: {
     <div className="screen setup">
       {step === 0 ? (
         <>
-          <img className="setup-mark" src={asset('atlas-60.png')} alt="Atlas" width="60" height="60" />
-          <h1 ref={heading} tabIndex={-1}>Write down your lifts. Watch them add up.</h1>
+          <div className="setup-masthead"><BrandMark /></div>
+          <h1 ref={heading} tabIndex={-1}>Choose your view</h1>
+          <p className="form-note">You can switch any time in Settings.</p>
+          <Options label="Logging mode" values={modes} labels={modeLabels}
+            value={draft.mode} notes={modeNotes} onChange={mode => update({ mode })} />
           <Options label="Lifting experience (optional)" values={experienceLevels}
             value={draft.experience} notes={experienceNotes} onChange={experience => update({ experience })} />
-          <Options label="Logging mode" values={modes}
-            value={draft.mode} notes={modeNotes} onChange={mode => update({ mode })} />
           <Options label="Theme" values={themes} value={draft.theme}
             notes={['Follows your device appearance.', 'Uses a light background.', 'Uses a dark background.']}
             onChange={theme => update({ theme })} />
@@ -130,7 +133,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
 }) {
   return (
     <div className="screen settings-screen">
-      <h1 tabIndex={-1}>You</h1>
+      <h1 tabIndex={-1}>Settings</h1>
       <p className="form-note">{setupDefaults}</p>
       <section className="settings-group" aria-label="Look">
         <h2>Appearance and logging</h2>
@@ -139,7 +142,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
         </select></label>
         <p className="form-note">Theme changes the app colors. System follows your device.</p>
         <label>Logging mode<select value={settings.mode} onChange={event => save({ mode: event.target.value as InterfaceSettings['mode'] })}>
-          {modes.map(mode => <option key={mode}>{mode}</option>)}
+          {modes.map((mode, index) => <option key={mode} value={mode}>{modeLabels[index]}</option>)}
         </select></label>
         <p className="form-note">{modeNotes[modes.indexOf(settings.mode)]}</p>
         {settings.mode === modes[1] && <p className="form-note">{prHint}</p>}
@@ -160,7 +163,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
         <a className="settings-link" href="#/progress">Progress → Joint Action Coverage <Icon name="right" size={16} /></a>
         <a className="settings-link" href="#/training">Workouts → Training <Icon name="right" size={16} /></a>
         <a className="settings-link" href="#/anatomy">Workouts → Anatomy <Icon name="right" size={16} /></a>
-        <p className="form-note">Nutrition and Progress are also at the top of every screen.</p>
+        <a className="settings-link" href="#/friends">Friends <Icon name="right" size={16} /></a>
       </section>
       <section className="settings-group" aria-label="Body and targets">
         <h2>Body and targets</h2>
