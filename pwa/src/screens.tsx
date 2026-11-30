@@ -36,7 +36,7 @@ export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,d
     }
   }, [detailed, history, weekStart, weekEnd])
   return <div className="home screen">
-    <div className="screen-heading"><h1>Home</h1><p>{detailed ? 'Expert' : 'Beginner'}</p></div>
+    <div className="screen-heading"><h1>Home</h1><p>{formatDate(day)} · {detailed ? 'Expert' : 'Beginner'}</p></div>
     <Calendar day={day} change={setDay} showPlan plannedDays={plannedDays} />
     <section className="panel training home-next">
       <p className="eyebrow">{session ? 'Workout open' : first ? 'Start here' : 'Up next'}</p>

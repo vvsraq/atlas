@@ -32,10 +32,6 @@ function rgbColors(value) {
     })
 }
 
-function isGray(rgb) {
-  return Math.max(...rgb) - Math.min(...rgb) <= 1 / 255
-}
-
 function isBlue([r, g, b]) {
   const max = Math.max(r, g, b)
   const min = Math.min(r, g, b)
@@ -79,7 +75,7 @@ test('journal screens and editors have iPhone-safe field sizes', async ({ page }
   await checkFields(page.getByRole('dialog'))
 })
 
-test('system-first type uses a self-hosted Inter fallback and a bold wordmark', async ({ page }) => {
+test('system-first type uses a self-hosted Inter fallback and the Ridgeline mark', async ({ page }) => {
   await visit(page)
   const font = await page.locator('body').evaluate(async body => {
     const faces = await document.fonts.load('700 26px Inter')
@@ -90,17 +86,15 @@ test('system-first type uses a self-hosted Inter fallback and a bold wordmark', 
   expect(font.interLoaded).toBe(true)
   for (const route of ['', 'alfred']) {
     await visit(page, route)
-    const wordmark = await page.locator('.wordmark').evaluate(node => {
-      const { fontWeight, transform } = getComputedStyle(node)
-      return { weight: Number(fontWeight), transform }
-    })
-    expect(wordmark.weight).toBeGreaterThanOrEqual(600)
-    expect(wordmark.transform).toBe('none')
+    const mark = page.locator('.wordmark img')
+    await expect(mark).toHaveAttribute('src', /ridgeline-mark\.png$/)
+    await expect(mark).toBeVisible()
+    expect(await mark.evaluate(node => node.naturalWidth)).toBeGreaterThan(0)
   }
 })
 
 for (const theme of ['light', 'dark']) {
-  test(`pointer, field and keyboard focus are monochrome in ${theme} mode`, async ({ page }) => {
+  test(`pointer, field and keyboard focus use the Atlas palette in ${theme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     const editor = await openWorkout(page)
     const field = editor.getByLabel('Workout name')
@@ -123,15 +117,20 @@ for (const theme of ['light', 'dark']) {
     for (const style of [focused, pointerButton]) {
       expect(rgbColors([style.outlineColor, style.borderColor, style.boxShadow].join(' ')).some(isBlue)).toBe(false)
     }
-    const accents = await root.evaluate(node => {
-      const { accentColor, caretColor } = getComputedStyle(node)
-      return [accentColor, caretColor]
+    const palette = await root.evaluate(node => {
+      const styles = getComputedStyle(node)
+      const colors = Object.fromEntries(['--accent', '--ink', '--focus-ring'].map(token => {
+        const sample = document.createElement('span')
+        sample.style.color = 'var(' + token + ')'
+        document.body.append(sample)
+        const color = getComputedStyle(sample).color
+        sample.remove()
+        return [token, color]
+      }))
+      return { accent: styles.accentColor, caret: styles.caretColor, colors }
     })
-    for (const color of accents) {
-      const channels = rgbColors(color)
-      expect(channels).toHaveLength(1)
-      expect(isGray(channels[0])).toBe(true)
-    }
+    expect(palette.accent).toBe(palette.colors['--accent'])
+    expect(palette.caret).toBe(palette.colors['--ink'])
 
     await page.keyboard.press('Tab')
     const finish = button(editor, 'Finish workout')
@@ -140,8 +139,7 @@ for (const theme of ['light', 'dark']) {
     expect(keyboard.outlineStyle).toBe('solid')
     expect(parseFloat(keyboard.outlineWidth)).toBeGreaterThan(0)
     expect(parseFloat(keyboard.outlineWidth)).toBeLessThanOrEqual(2)
-    expect(rgbColors(keyboard.outlineColor)).toHaveLength(1)
-    expect(isGray(rgbColors(keyboard.outlineColor)[0])).toBe(true)
+    expect(keyboard.outlineColor).toBe(palette.colors['--focus-ring'])
   })
 }
 
@@ -174,7 +172,7 @@ for (const width of [390, 320]) {
             const bounds = card.getBoundingClientRect()
             // Calories deliberately puts its unit on a separate line.
             const range = document.createRange()
-            const number = node.firstChild
+            const number = node.querySelector('[aria-hidden="true"]') ?? node.firstChild
             range.selectNodeContents(number)
             const unit = node.querySelector('small')
             const rects = [...range.getClientRects()]
@@ -183,7 +181,7 @@ for (const width of [390, 320]) {
               rects.push(...range.getClientRects())
             }
             return {
-              text: node.textContent,
+              text: number.textContent,
               wraps: rects.length > (unit ? 2 : 1),
               overflows: node.scrollWidth > node.clientWidth || card.scrollWidth > card.clientWidth
                 || rects.some(rect => rect.left < bounds.left || rect.right > bounds.right),
