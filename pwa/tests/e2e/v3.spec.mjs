@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures.mjs'
 
-const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/ZxkAAAAASUVORK5CYII=', 'base64')
+const samplePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVQI12NcuuwbAwMDEwMDAwMDAwAa5QJFC8P82QAAAABJRU5ErkJggg==', 'base64')
 const tab = (page, name) => page.getByRole('tab', { name, exact: true })
 const editor = page => page.getByRole('dialog')
 
