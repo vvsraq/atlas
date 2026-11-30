@@ -454,3 +454,14 @@ main[data-screen] {
   .home .calendar { gap: 3px; }
   .home { padding-inline: 12px; }
 }
+
+.food-photo { position: relative; }
+.sheet .food-photo input[type="file"].visually-hidden {
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
