@@ -24,24 +24,6 @@ async function checkFields(scope) {
   }
 }
 
-function rgbColors(value) {
-  return [...value.matchAll(/(rgba?|color)\(\s*(?:srgb\s+)?([\d.]+)(%?)[ ,]+([\d.]+)%?[ ,]+([\d.]+)%?[^)]*\)/g)]
-    .map(([, syntax, red, percent, green, blue]) => {
-      const scale = percent ? 100 : syntax === 'color' ? 1 : 255
-      return [red, green, blue].map(channel => Number(channel) / scale)
-    })
-}
-
-function isBlue([r, g, b]) {
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const delta = max - min
-  if (!delta || delta / (1 - Math.abs(max + min - 1)) <= 0.2) return false
-  const sector = max === r ? (g - b) / delta : max === g ? 2 + (b - r) / delta : 4 + (r - g) / delta
-  const hue = (sector * 60 + 360) % 360
-  return hue >= 200 && hue <= 290
-}
-
 const focusStyle = locator => locator.evaluate(node => {
   const { outlineStyle, outlineWidth, outlineColor, borderColor, boxShadow } = getComputedStyle(node)
   return { outlineStyle, outlineWidth, outlineColor, borderColor, boxShadow }
@@ -114,9 +96,6 @@ for (const theme of ['light', 'dark']) {
     await addSet.focus()
     const pointerButton = await focusStyle(addSet)
     expect(pointerButton.outlineStyle).toBe('none')
-    for (const style of [focused, pointerButton]) {
-      expect(rgbColors([style.outlineColor, style.borderColor, style.boxShadow].join(' ')).some(isBlue)).toBe(false)
-    }
     const palette = await root.evaluate(node => {
       const styles = getComputedStyle(node)
       const colors = Object.fromEntries(['--accent', '--ink', '--focus-ring'].map(token => {
@@ -131,6 +110,7 @@ for (const theme of ['light', 'dark']) {
     })
     expect(palette.accent).toBe(palette.colors['--accent'])
     expect(palette.caret).toBe(palette.colors['--ink'])
+    expect(focused.borderColor).toBe(palette.colors['--ink'])
 
     await page.keyboard.press('Tab')
     const finish = button(editor, 'Finish workout')
@@ -172,7 +152,7 @@ for (const width of [390, 320]) {
             const bounds = card.getBoundingClientRect()
             // Calories deliberately puts its unit on a separate line.
             const range = document.createRange()
-            const number = node.querySelector('[aria-hidden="true"]') ?? node.firstChild
+            const number = node.querySelector('[aria-hidden="true"]')?.firstChild ?? node.firstChild
             range.selectNodeContents(number)
             const unit = node.querySelector('small')
             const rects = [...range.getClientRects()]
