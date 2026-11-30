@@ -164,6 +164,7 @@ main[data-screen] {
   margin-top: auto;
   background: var(--canvas);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 10px 0;
 }
