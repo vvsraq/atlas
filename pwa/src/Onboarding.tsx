@@ -5,7 +5,7 @@ import { BrandMark, Icon } from './scene'
 import { prHint } from './workoutRecords'
 
 const experienceNotes = ['Up to three exercises per planned workout.', 'Full exercise list in planned workouts.', 'Full exercise list in planned workouts.']
-const setupDefaults = 'Defaults: unknown experience (neutral guidance and full plans), Simple logging, System theme, and no scheduled days.'
+const setupDefaults = 'Defaults: unknown experience (neutral guidance and full plans), Beginner logging, System theme, and no scheduled days.'
 const modeLabels = ['Beginner', 'Expert']
 const modeNotes = ['Shows weight and reps.', 'Also shows reps left, personal records, weekly totals, and exercise aliases.']
 

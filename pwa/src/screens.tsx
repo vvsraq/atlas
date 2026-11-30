@@ -130,7 +130,7 @@ export function Nutrition({day,setDay,totals,goals,meals,targets,burned,go,openM
       <p className="form-note">{meals.length ? `${meals.length} ${meals.length === 1 ? 'meal' : 'meals'} logged` : 'Log a meal to start this day’s diary.'}</p>
       <button className="primary" onClick={openSavedFoods}>Add food</button>
       <button className="text-button simple-energy-link" onClick={() => go('calories')}>
-        Today’s Intake {fmt(totals.calories)} kcal
+        Today’s Intake {fmt(totals.calories)} kcal{goals.calories > 0 ? ` / ${fmt(goals.calories)} kcal` : ''}
       </button>
     </section>}
     {detailed && <button className="panel intake" onClick={()=>go('calories')}><span><small>Today’s Intake</small><strong>{fmt(totals.calories)} kcal</strong>{goals.calories>0 && <span>/ {fmt(goals.calories)} kcal</span>}</span>
