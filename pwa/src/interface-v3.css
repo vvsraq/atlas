@@ -470,27 +470,52 @@ main[data-screen] {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+  align-items: stretch;
 }
 .home-tile {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 148px;
+  height: 100%;
   padding: 14px;
   text-align: start;
+  box-sizing: border-box;
 }
+.home-tile .metric-text strong,
 .home-tile strong {
-  font-size: clamp(28px, 8vw, 40px);
+  font-size: 30px;
   line-height: 1;
   letter-spacing: -.04em;
+  white-space: nowrap;
 }
-.tile-label, .macro-line {
+.tile-label, .macro-line, .tile-note, .tile-figure {
+  min-width: 0;
+}
+.tile-label {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-height: 22px;
   color: var(--muted);
   font-size: 13px;
+  white-space: nowrap;
 }
+.tile-figure {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 32px;
+}
+.tile-figure small, .tile-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tile-note { min-height: 18px; }
 .tile-label em, .chip {
   font-style: normal;
   color: var(--accent);
@@ -498,14 +523,41 @@ main[data-screen] {
   border-radius: 999px;
   padding: 2px 8px;
   font-size: 12px;
+  white-space: nowrap;
 }
-.macro-line { color: var(--ink); text-transform: capitalize; }
-.macro-line span { color: var(--muted); text-transform: none; }
-.tile-open {
+.macro-line {
   display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+  align-items: baseline;
   gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.macro-line span { color: var(--muted); text-align: end; text-transform: none; font-variant-numeric: tabular-nums; }
+.tile-open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   text-align: start;
-  min-height: 44px;
+  min-height: 0;
+}
+.home-tile .text-button {
+  margin-top: auto;
+  justify-content: flex-start;
+  padding: 0;
+  text-decoration: none;
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (max-width: 400px) {
+  .home-board { gap: 8px; }
+  .home-tile { padding: 12px; }
+  .home-tile .metric-text strong, .home-tile strong { font-size: 24px; }
+  .macro-line { font-size: 12px; grid-template-columns: 4.4em minmax(0, 1fr); }
+  .tile-note, .tile-figure small { font-size: 12px; }
 }
 .alfred-fab {
   position: fixed;
@@ -551,7 +603,7 @@ main[data-screen] {
 .macro-split { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--line); }
 .split-protein { background: var(--accent); }
 .split-carbs { background: color-mix(in srgb, var(--accent) 62%, white); }
-.split-fat { background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+.split-fat { background: var(--accent-2); }
 .number-slider { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: end; }
 .number-slider .goal-slider { grid-column: 1 / -1; min-height: 44px; accent-color: var(--accent); }
 .slider-unit { color: var(--muted); padding-bottom: 10px; }
@@ -560,8 +612,26 @@ main[data-screen] {
 .macro-hero span, .impact-list span, .nutrient-grid small { color: var(--muted); font-size: 12px; }
 .impact-list, .nutrient-grid { display: grid; gap: 10px; }
 .impact-list { margin: 0; padding: 0; list-style: none; }
-.impact-meta { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto; gap: 8px; }
-.impact-meta span { text-align: end; }
+.impact-meta {
+  display: grid;
+  grid-template-columns: 5.6rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+}
+.impact-meta strong, .impact-meta span { white-space: nowrap; }
+.impact-meta span { text-align: end; font-variant-numeric: tabular-nums; }
+.food-detail-head { align-items: center; }
+.food-detail-head h3 { margin: 0; min-width: 0; }
+.search-tabs { align-items: center; }
+.search-tabs button { white-space: nowrap; flex: 0 0 auto; }
+.range-pills { flex-wrap: nowrap; }
+.range-pills button { flex: 1 1 0; white-space: nowrap; padding-inline: 4px; }
+.workout-card { padding: 14px; }
+.workout-card-top strong { min-width: 0; }
+.folder-head, .source-row { align-items: center; }
+.source-row > span { min-width: 0; }
+.rm-value { align-items: baseline; }
+.rm-chart .segmented button { white-space: nowrap; }
 .chip.quiet { color: var(--dim); border-color: var(--line); }
 .nutrient-grid { grid-template-columns: 1fr 1fr; }
 .thin-bar { display: block; height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
@@ -638,7 +708,7 @@ main[data-screen] {
 .sheet-body, .rm-chart, .rm-plot, .rm-overview { background: var(--surface); }
 .rm-plot, .rm-overview { width: 100%; height: auto; }
 .rm-estimate { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.rm-average { stroke: color-mix(in srgb, var(--accent) 45%, var(--ink)); stroke-width: 2; }
+.rm-average { stroke: var(--accent-2); stroke-width: 2; }
 .rm-shade { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
 .rm-peak { stroke: var(--dim); stroke-dasharray: 4 4; }
 .rm-plot text { fill: var(--muted); font-size: 11px; }

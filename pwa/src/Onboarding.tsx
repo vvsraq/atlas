@@ -143,7 +143,7 @@ export function InterfaceSettingsScreen({ settings, save, redo, backup, switchJo
         <label>Theme<select value={settings.theme} onChange={event => save({ theme: event.target.value as InterfaceSettings['theme'] })}>
           {themes.map(theme => <option key={theme}>{theme}</option>)}
         </select></label>
-        <p className="form-note">Theme changes the app colors. System follows your device.</p>
+        <p className="form-note">System follows your device. Atlas dark is the default look. Gold & Red, Black & Purple, and White & Blue stay fixed on this device.</p>
         <label>Logging mode<select value={settings.mode} onChange={event => save({ mode: event.target.value as InterfaceSettings['mode'] })}>
           {modes.map((mode, index) => <option key={mode} value={mode}>{modeLabels[index]}</option>)}
         </select></label>

@@ -1,5 +1,5 @@
 import { InterfaceSettingsScreen, Onboarding } from './Onboarding'
-import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, type InterfaceSettings } from './interfaceSettings'
+import { hasEntries, hasExistingJournal, interfaceSettingsKey, loadInterfaceSettings, modes, nextPlannedWorkout, plannedWeek, themeChoice, type InterfaceSettings } from './interfaceSettings'
 import { personalRecords, prHint } from './workoutRecords'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
@@ -196,9 +196,10 @@ export function App() {
     const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: light)')
     const applyTheme = () => {
-      const light = settings.theme === 'Light' || (settings.theme === 'System' && media.matches)
-      root.dataset.theme = light ? 'light' : 'dark'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light ? '#FAFAFC' : '#0B0B0F')
+      const choice = themeChoice(settings.theme, media.matches)
+      root.dataset.theme = choice.attribute
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', choice.canvas)
+      document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', choice.statusBar)
     }
     applyTheme()
     media.addEventListener('change', applyTheme)

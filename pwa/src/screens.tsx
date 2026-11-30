@@ -54,40 +54,40 @@ export function Home({day,setDay,totals,goals,log,demo,hydration,empty,history,d
     </section>
     <div className="home-board">
       <button type="button" className="panel home-tile metric" onClick={() => go('calories')}>
-        <span className="tile-label">Calories {mealsLogged(totals) ? null : <em>No log</em>}</span>
-        <span className="metric-text"><strong><AnimatedNumber value={totals.calories} /></strong></span>
-        <small>{goals.calories > 0 ? `/ ${fmt(goals.calories)} kcal` : 'kcal logged'}</small>
+        <span className="tile-label">Calories</span>
+        <span className="tile-figure metric-text"><strong><AnimatedNumber value={totals.calories} /></strong><small>kcal</small></span>
+        <span className="tile-note">{!mealsLogged(totals) ? 'No log' : goals.calories > 0 ? `of ${fmt(goals.calories)}` : 'Logged'}</span>
       </button>
       <button type="button" className="panel home-tile" onClick={() => go('nutrition')}>
-        <span className="tile-label">Macros {mealsLogged(totals) ? null : <em>No log</em>}</span>
+        <span className="tile-label">Macros</span>
         {(['protein', 'carbs', 'fat'] as const).map(key => <span key={key} className="macro-line">
-          <b>{key}</b><span>{fmt(totals[key])}{goals[key] > 0 ? ` / ${fmt(goals[key])} g` : ' g'}</span>
+          <b>{key}</b><span>{fmt(totals[key])}{goals[key] > 0 ? `/${fmt(goals[key])}` : ''} g</span>
         </span>)}
       </button>
       <div className="panel home-tile metric">
-        <span className="tile-label">Bodyweight {weightKg === undefined && <em>No log</em>}</span>
-        <span className="metric-text"><strong>{weightKg === undefined ? '—' : fmt(weightKg)}</strong></span>
-        <small>{weightKg === undefined ? 'kg' : 'kg'}</small>
+        <span className="tile-label">Weight</span>
+        <span className="tile-figure metric-text"><strong>{weightKg === undefined ? '—' : fmt(weightKg)}</strong><small>kg</small></span>
+        <span className="tile-note">{weightKg === undefined ? 'No log' : 'Latest'}</span>
         <button type="button" className="text-button" onClick={() => action('weight')}>Log weight</button>
       </div>
       <div className="panel home-tile metric">
         <button type="button" className="tile-open" onClick={() => go('steps')}>
-          <span className="tile-label">Steps {log.steps === undefined && <em>No log</em>}</span>
-          <span className="metric-text"><strong><AnimatedNumber value={log.steps ?? 0} /></strong></span>
-          {goals.steps > 0 && <span className="chip">{(log.steps ?? 0) >= goals.steps ? 'Goal hit' : percent(log.steps ?? 0, goals.steps) + '%'}</span>}
+          <span className="tile-label">Steps</span>
+          <span className="tile-figure metric-text"><strong><AnimatedNumber value={log.steps ?? 0} /></strong></span>
+          <span className="tile-note">{log.steps === undefined ? 'No log' : goals.steps > 0 ? ((log.steps ?? 0) >= goals.steps ? 'Goal hit' : percent(log.steps ?? 0, goals.steps) + '%') : 'Logged'}</span>
         </button>
         <button type="button" className="text-button" onClick={() => action('steps')}>Log steps</button>
       </div>
       <div className="panel home-tile metric">
-        <span className="tile-label">Cardio {!cardioLogged && <em>No log</em>}</span>
-        <span className="metric-text"><strong>{cardioLogged ? cardioMinutes : '—'}</strong></span>
-        <small>{cardioGoal ? `${cardioMinutes} of ${fmt(cardioGoal)} min this week` : 'min this week'}</small>
+        <span className="tile-label">Cardio</span>
+        <span className="tile-figure metric-text"><strong>{cardioLogged ? cardioMinutes : '—'}</strong><small>min</small></span>
+        <span className="tile-note">{!cardioLogged ? 'No log' : cardioGoal ? `${cardioMinutes}/${fmt(cardioGoal)}` : 'This week'}</span>
         <button type="button" className="text-button" onClick={() => action('cardio')}>Log cardio</button>
       </div>
       <div className="panel home-tile metric">
-        <span className="tile-label">Sleep {log.sleep === undefined && <em>No log</em>}</span>
-        <span className="metric-text"><strong>{log.sleep === undefined ? '—' : fmt(log.sleep) + 'h'}</strong></span>
-        <small>{sleepQuality ? `Quality ${sleepQuality}/5` : 'No quality logged'}{sleepAverageHours !== undefined ? ` · 7-day average ${fmt(Number(sleepAverageHours.toFixed(1)))}h` : ''}</small>
+        <span className="tile-label">Sleep</span>
+        <span className="tile-figure metric-text"><strong>{log.sleep === undefined ? '—' : fmt(log.sleep)}</strong><small>h</small></span>
+        <span className="tile-note">{log.sleep === undefined ? 'No log' : sleepQuality ? `${sleepQuality}/5` : 'Not rated'}{sleepAverageHours !== undefined ? ` · ${fmt(Number(sleepAverageHours.toFixed(1)))}` : ''}</span>
         <button type="button" className="text-button" onClick={() => action('sleep')}>Log sleep</button>
       </div>
     </div>
