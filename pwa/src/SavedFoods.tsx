@@ -223,7 +223,7 @@ export function SavedFoods({
     }}>Delete</button>
   </div>
   if (view === 'sources') return <div className="source-sheet">
-    <button type="button" className="text-button" onClick={back}>Back to search</button>
+    <button type="button" className="sheet-back" aria-label="Back to search" onClick={back}><Icon name="left" size={20} />Back</button>
     <h3>On this device</h3>
     {deviceSources.map(item => <SourceRow key={item.id} label={item.label} note={item.note} available={item.available}
       checked={item.id === 'yours' ? sources.yours : item.id === 'atlas' ? sources.atlas : item.id === 'openFoodFacts' ? sources.openFoodFacts : false}
@@ -241,7 +241,7 @@ export function SavedFoods({
   if (view === 'detail' && selection) {
     const favorite = favorites.some(item => item.name.toLowerCase() === selection.name.toLowerCase())
     return <>
-      <button type="button" className="text-button" onClick={back}>Back to search</button>
+      <button type="button" className="sheet-back" aria-label="Back to search" onClick={back}><Icon name="left" size={20} />Back</button>
       <label>Meal group<select value={slot} onChange={event => setSlot(event.target.value as MealSlot)}>
         {mealSlots.map(item => <option key={item} value={item}>{slotLabels[item]}</option>)}
       </select></label>
@@ -318,8 +318,11 @@ function SourceRow({ label, note, available, checked, onChange }: {
   label: string; note: string; available: boolean; checked: boolean; onChange?: (checked: boolean) => void
 }) {
   return <label className="source-row">
-    <span><strong>{label}</strong><small>{available ? note : note}</small></span>
-    <input type="checkbox" role="switch" checked={available && checked} disabled={!available} onChange={event => onChange?.(event.target.checked)} />
+    <span><strong>{label}</strong><small>{note}</small></span>
+    <span className="switch">
+      <input type="checkbox" role="switch" checked={available && checked} disabled={!available} onChange={event => onChange?.(event.target.checked)} />
+      <span className="switch-knob" />
+    </span>
   </label>
 }
 

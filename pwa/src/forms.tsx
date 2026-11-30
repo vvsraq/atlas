@@ -68,12 +68,15 @@ export function MealForm({day,meal,slot,recent=[],favorites=[],onSave,onFavorite
     if(meal?.source)next.source=meal.source
     onSave(next)
   }}>
-    {!meal && recent.length>0 && <div className="relog-list"><h3>Recent</h3>{recent.map(item=><div key={item.id}>
-      <button type="button" onClick={()=>relog(item)}>Log {item.name}</button>
-      {onFavorite && <button type="button" onClick={()=>onFavorite(item,!favoriteNames.has(item.name.trim().toLowerCase()))}>{favoriteNames.has(item.name.trim().toLowerCase())?'Favorited':'Favorite'} {item.name}</button>}
-    </div>)}</div>}
+    {!meal && recent.length>0 && <div className="relog-list"><h3>Recent</h3>{recent.map(item=>{
+      const saved=favoriteNames.has(item.name.trim().toLowerCase())
+      return <div key={item.id}>
+        <button type="button" className="secondary" onClick={()=>relog(item)}>Log {item.name}</button>
+        {onFavorite && <button type="button" className="favorite-toggle" aria-pressed={saved} aria-label={(saved?'Favorited ':'Favorite ')+item.name} onClick={()=>onFavorite(item,!saved)}><Icon name={saved?'heartFilled':'heart'} size={20}/></button>}
+      </div>
+    })}</div>}
     {!meal && favorites.length>0 && <div className="relog-list"><h3>Favorites</h3>{favorites.map(item=><div key={item.id}>
-      <button type="button" onClick={()=>relog(item)}>Log {item.name}</button>
+      <button type="button" className="secondary" onClick={()=>relog(item)}>Log {item.name}</button>
     </div>)}</div>}
     <label>Meal name<input name="name" defaultValue={meal?.name} placeholder="e.g. Chicken and rice" maxLength={100} required/></label>
     <label>Meal group<select name="slot" defaultValue={initialSlot}>{mealSlots.map(item=><option key={item} value={item}>{slotLabels[item]}</option>)}</select></label>

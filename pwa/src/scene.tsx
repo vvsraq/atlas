@@ -26,7 +26,7 @@ const icons = {
   heart:IconHeart, share:IconShare2, friends:IconUsers,
   check:IconCheck, activity:IconActivity, rest:IconBarbellOff, weight:IconWeight,
 }
-export type Glyph = keyof typeof icons | 'protein' | 'steps' | 'quoteChat' | 'barcode'
+export type Glyph = keyof typeof icons | 'protein' | 'steps' | 'quoteChat' | 'barcode' | 'heartFilled'
 export function Icon({name, size=20}: {name:Glyph;size?:number}) {
   const drawn = {
     quoteChat: <g className="alfred-mark"><path d="M4 16.5 3 21l5-2.5h5a8 8 0 0 0 0-16h-2a8 8 0 0 0-7 14Z"/><path d="m9 13 2.5-4m2 4 2.5-4" strokeWidth="2"/></g>,
@@ -37,6 +37,7 @@ export function Icon({name, size=20}: {name:Glyph;size?:number}) {
     sleep: <><path d="M3 15v-3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3M4 10V6a1.4 1.4 0 0 1 1.4-1.4h13.2A1.4 1.4 0 0 1 20 6v4M2 19v-3c0-.6.4-1 1-1h18c.6 0 1 .4 1 1v3h-3v-1.5H5V19Z"/><path d="M8 8h2m4 0h2"/></>,
     send: <path d="m21 3-18 7.5 7 2.4 2.6 7.1L21 3Zm-10 9 5.3-4.8" fill="currentColor" strokeWidth="1.4"/>,
     barcode: <path d="M4 5v14M7 5v14M9.5 5v14M12 5v14M15 5v10M18 5v14M21 5v14M15 17v2" />,
+    heartFilled: <path d="M12 20.2 10.6 19C6.1 15 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.5 0 3 .7 4.2 1.9C13.2 4.7 14.7 4 16.2 4 18.9 4 21 6.1 21 8.8c0 3.4-3.1 6.2-7.6 10.2L12 20.2Z" fill="currentColor" stroke="none" />,
   }
   if (Object.hasOwn(drawn,name)) {
     return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawn[name as keyof typeof drawn]}</svg>

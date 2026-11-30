@@ -146,7 +146,7 @@ export function MacroTargetsForm({
     <label>Body weight for g/kg and g/lb (kg)
       <input value={weight} onChange={event => setWeight(event.target.value)} inputMode="decimal" type="number" min="0" max="500" step="any" />
     </label>
-    {loggedWeight !== undefined && <button type="button" className="text-button" onClick={() => setWeight(trim(loggedWeight))}>
+    {loggedWeight !== undefined && <button type="button" className="secondary" onClick={() => setWeight(trim(loggedWeight))}>
       Use logged weight ({formatNumber(loggedWeight)} kg)
     </button>}
     <MacroRow title="Calories" unit="kcal" span={rows.calories} weightKg={usableWeight}
@@ -209,11 +209,11 @@ function MacroRow({
     </div>
     {!calories && <div className="segmented" role="radiogroup" aria-label={title + ' units'}>
       {([['g', 'g'], ['perKg', 'g/kg'], ['perLb', 'g/lb']] as const).map(([basis, label]) =>
-        <label key={basis}><input type="radio" name={title + '-basis'} checked={span.basis === basis} onChange={() => onBasis?.(basis)} />{label}</label>)}
+        <button type="button" role="radio" aria-checked={span.basis === basis} key={basis} onClick={() => onBasis?.(basis)}>{label}</button>)}
     </div>}
     <div className="segmented" role="radiogroup" aria-label={title + ' exact or range'}>
       {(['exact', 'range'] as MacroMode[]).map(mode =>
-        <label key={mode}><input type="radio" name={title + '-mode'} checked={span.mode === mode} onChange={() => onPatch({ mode })} />{mode === 'exact' ? 'Exact' : 'Range'}</label>)}
+        <button type="button" role="radio" aria-checked={span.mode === mode} key={mode} onClick={() => onPatch({ mode })}>{mode === 'exact' ? 'Exact' : 'Range'}</button>)}
     </div>
     {span.mode === 'exact'
       ? <NumberSlider label={title} unit={unit} value={display('exact')} max={sliderMax} onChange={raw => write('exact', raw)} />

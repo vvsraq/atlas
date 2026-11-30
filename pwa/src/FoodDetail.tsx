@@ -3,6 +3,7 @@ import { formatNumber, nutrients, type Totals } from './data'
 import { scaleFood, type FoodValues } from './nutrition/savedFoods'
 import { microDefs, type MicroKey, type Micros } from './nutrition/micronutrients'
 import { impactPercent, macroKeys, servingsForGoal, type EffectiveTargets } from './nutrition/targets'
+import { Icon } from './scene'
 
 export function parseMeasure(serving: string): { quantity: number; unit: 'g' | 'ml' } | undefined {
   const match = /(\d+(?:\.\d+)?)\s*(g|ml)\b/i.exec(serving)
@@ -65,7 +66,7 @@ export function FoodDetail({
     <div className="food-detail-head">
       <h3>{name}</h3>
       <span className="chip">{source}</span>
-      {onFavorite && <button type="button" className="text-button" onClick={onFavorite}>{favorite ? 'Favorited' : 'Favorite'}</button>}
+      {onFavorite && <button type="button" className="favorite-toggle" aria-pressed={favorite} aria-label={favorite ? 'Favorited' : 'Favorite'} onClick={onFavorite}><Icon name={favorite ? 'heartFilled' : 'heart'} size={22} /></button>}
     </div>
     <div className="macro-hero" aria-label="Calories and macros">
       {macroMeta.map(item => <div key={item.key}>
@@ -77,20 +78,21 @@ export function FoodDetail({
       <h3>Impact on targets</h3>
       {!anyGoal
         ? <p className="empty-target">No goals yet. Set your own to see how this portion counts toward them.</p>
-        : <ul className="impact-list">
+        : <div className="impact-list">
           {macroMeta.map(item => {
             const goal = targets[item.key]
             const amountValue = scaled[item.key]
             const percent = impactPercent(amountValue, goal)
-            return <li key={item.key}>
-              <div><strong>{item.label}</strong>
-                <span>{amountValue === undefined ? 'Not listed' : formatNumber(amountValue)}{goal ? ` / ${formatNumber(goal)} ${item.unit}` : ' · No goal'}</span>
-                {percent !== undefined && <b className="chip">{percent}%</b>}
+            return <div className="impact-row" key={item.key}>
+              <div className="impact-meta">
+                <strong>{item.label}</strong>
+                <span>{amountValue === undefined ? 'Not listed' : formatNumber(amountValue)}{goal ? ` / ${formatNumber(goal)} ${item.unit}` : ''}</span>
+                {percent !== undefined ? <b className="chip">{percent}%</b> : <b className="chip quiet">No goal</b>}
               </div>
               <span className="thin-bar" data-empty={goal === undefined || undefined}><span style={{ width: Math.min(percent ?? 0, 100) + '%' }} /></span>
-            </li>
+            </div>
           })}
-        </ul>}
+        </div>}
     </section>
     <NutrientGrid micros={scaled.micros} targets={targets} />
     <section aria-label="Portion for a target">

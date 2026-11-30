@@ -78,8 +78,8 @@ export function OneRepChart({
     : 'No estimated one-rep max in this window'
   return <div className="rm-chart">
     <div className="segmented" role="radiogroup" aria-label="Workouts in the chart">
-      <label><input type="radio" name="rm-scope" checked={scope === 'all'} onChange={() => setScope('all')} />All workouts</label>
-      <label><input type="radio" name="rm-scope" checked={scope === 'this'} disabled={!workoutId} onChange={() => setScope('this')} />This workout</label>
+      <button type="button" role="radio" aria-checked={scope === 'all'} onClick={() => setScope('all')}>All workouts</button>
+      <button type="button" role="radio" aria-checked={scope === 'this'} disabled={!workoutId} onClick={() => setScope('this')}>This workout</button>
     </div>
     {!series.length ? <p className="empty-target">{scope === 'this' ? 'This workout has no weighted sets for this exercise.' : 'No weighted sets for this exercise yet.'}</p> : <>
       <p className="rm-value">
@@ -126,6 +126,7 @@ function Chart({ points, peak, label }: { points: { day: string; e1rm: number; a
     <text x={right} y={Math.max(12, peakY - 4)} textAnchor="end">Peak {formatNumber(Math.round(peak))} lb</text>
     <polyline points={line('a')} className="rm-average" fill="none" />
     <polyline points={line('e')} className="rm-estimate" fill="none" />
+    {placed.map(point => <circle key={point.x} className="rm-dot" cx={point.x} cy={point.e} r="2.6" />)}
   </svg>
 }
 

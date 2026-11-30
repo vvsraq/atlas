@@ -621,7 +621,7 @@ export function App() {
               end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}</>} />
           ))}</div>
           <div className="sheet-list">{[...new Set(workout!.sets.map(set => set.exercise))].map(name =>
-            <button key={name} type="button" className="text-button" onClick={() => setModal({ kind: 'strength', exercise: name, workout })}>Chart {name}</button>)}
+            <button key={name} type="button" className="secondary" onClick={() => setModal({ kind: 'strength', exercise: name, workout })}>Chart {name}</button>)}
           </div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
           <button className="secondary danger" onClick={() => setModal({ kind: 'delete-workout', workout })}>Delete Workout</button>

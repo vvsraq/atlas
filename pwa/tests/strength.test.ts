@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Workout } from '../src/data.ts'
+import { sampleLatPulldown } from './fixtures/strengthHistory.mjs'
 import { brushForRange, changePercent, estimated1RM, filterRange, panBrush, peakOf, seriesForExercise } from '../src/training/oneRepMax.ts'
 import { weekMinutes, sleepAverage } from '../src/homeStats.ts'
 import { sourceEnabled } from '../src/nutrition/foodSources.ts'
@@ -42,6 +43,19 @@ test('chart ranges, peak, moving average and the scrubber window', () => {
   assert.equal(filterRange(series, '2026-08-20', '1M').length, 2)
   assert.equal(filterRange(series, '2026-08-20', '6M').length, 2)
   assert.equal(filterRange(series, '2026-08-20', '1Y').length, 3)
+})
+
+test('the synthetic lat pulldown history is long enough to show a real chart', () => {
+  const history = sampleLatPulldown(new Date('2026-11-30T12:00:00'))
+  assert.ok(history.length >= 20 && history.length <= 30)
+  const series = seriesForExercise(history, 'Lat pulldown', history.at(-1).day)
+  assert.equal(series.length, history.length)
+  assert.ok(series.at(-1).e1rm > series[0].e1rm)
+  assert.ok(new Set(series.map(point => point.e1rm)).size > 8)
+  const first = history[0].day
+  const last = history.at(-1).day
+  assert.ok(last > first)
+  assert.ok(Number(last.slice(5, 7)) !== Number(first.slice(5, 7)) || last.slice(0, 4) !== first.slice(0, 4))
 })
 
 test('home cardio and sleep use logged numbers only, and disabled food sources stay off', () => {
