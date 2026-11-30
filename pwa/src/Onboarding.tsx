@@ -61,24 +61,27 @@ export function Onboarding({ settings, finish, cancel }: {
   }, start)
 
   return (
-    <div className="screen setup">
+    <div className="screen setup" data-step={step}>
       {step === 0 ? (
         <>
-          <div className="setup-masthead"><BrandMark /></div>
+          <div className="setup-masthead"><BrandMark />
+            <button className="text-button" aria-label={cancel ? 'Cancel setup' : 'Skip setup, start logging'}
+              onClick={() => cancel ? cancel() : finish({ setupDone: true })}>{cancel ? 'Cancel setup' : 'Skip setup'}</button>
+          </div>
           <h1 ref={heading} tabIndex={-1}>Choose your view</h1>
           <p className="form-note">You can switch any time in Settings.</p>
           <Options label="Logging mode" values={modes} labels={modeLabels}
             value={draft.mode} notes={modeNotes} onChange={mode => update({ mode })} />
-          <Options label="Lifting experience (optional)" values={experienceLevels}
-            value={draft.experience} notes={experienceNotes} onChange={experience => update({ experience })} />
-          <Options label="Theme" values={themes} value={draft.theme}
-            notes={['Follows your device appearance.', 'Uses a light background.', 'Uses a dark background.']}
-            onChange={theme => update({ theme })} />
-          <p className="form-note">{setupDefaults}</p>
+          <details className="setup-preferences">
+            <summary>Training preferences and theme</summary>
+            <Options label="Lifting experience (optional)" values={experienceLevels}
+              value={draft.experience} notes={experienceNotes} onChange={experience => update({ experience })} />
+            <Options label="Theme" values={themes} value={draft.theme}
+              notes={['Follows your device appearance.', 'Uses a light background.', 'Uses a dark background.']}
+              onChange={theme => update({ theme })} />
+            <p className="form-note">{setupDefaults}</p>
+          </details>
           <button className="primary" onClick={() => setStep(1)}>Continue</button>
-          <button className="text-button" onClick={() => cancel ? cancel() : finish({ setupDone: true })}>
-            {cancel ? 'Cancel setup' : 'Skip setup, start logging'}
-          </button>
         </>
       ) : step === 1 ? (
         <>

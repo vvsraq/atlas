@@ -1,13 +1,13 @@
 import { expect } from '@playwright/test'
 import { test } from './fixtures.mjs'
 
-// 2.1: floating tab bar (tap, press-and-slide, keyboard) and the Friends tab.
+// v3: fixed native-style tab bar, press-and-slide, and the retained Friends route.
 const journalKey = 'atlas.os.react.v1'
 const bar = page => page.getByRole('navigation', { name: 'Main navigation' })
 const tablist = page => bar(page).getByRole('tablist')
 const tab = (page, name) => bar(page).getByRole('tab', { name, exact: true })
 const highlight = page => bar(page).locator('.tab-highlight')
-const names = ['Home', 'Workouts', 'Library', 'Friends', 'You']
+const names = ['Home', 'Workouts', 'Nutrition', 'Progress', 'Alfred']
 
 async function center(locator) {
   const box = await locator.boundingBox()
@@ -38,7 +38,7 @@ const savedJournal = {
   preference: '',
 }
 
-test('the bar is a floating pill with five tabs in a clear order', async ({ page }) => {
+test('the fixed bar has five tabs in a clear order', async ({ page }) => {
   await page.goto('./')
   const list = tablist(page)
   await expect(list.getByRole('tab')).toHaveText(names)
@@ -48,11 +48,10 @@ test('the bar is a floating pill with five tabs in a clear order', async ({ page
 
   const viewport = page.viewportSize()
   const box = await bar(page).boundingBox()
-  expect(box.x).toBeGreaterThan(4)
-  expect(box.x + box.width).toBeLessThan(viewport.width - 4)
-  expect(box.y + box.height).toBeLessThan(viewport.height - 4)
+  expect(box.x).toBe(0)
+  expect(box.x + box.width).toBe(viewport.width)
+  expect(box.y + box.height).toBe(viewport.height)
   expect(box.height).toBeLessThan(90)
-  await expect(bar(page)).toHaveCSS('border-top-left-radius', /^[2-9]\d(\.\d+)?px$/)
   await expect(highlight(page)).toHaveAttribute('data-index', '0')
   const mine = await center(tab(page, 'Home'))
   const lit = await highlight(page).boundingBox()
@@ -66,22 +65,22 @@ test('tapping a tab selects it and updates the highlight', async ({ page }) => {
   await expect(tab(page, 'Workouts')).toHaveAttribute('aria-selected', 'true')
   await expect(tab(page, 'Home')).toHaveAttribute('aria-selected', 'false')
   await expect(highlight(page)).toHaveAttribute('data-index', '1')
-  await tab(page, 'You').click()
-  await expect(page).toHaveURL(/#\/settings$/)
+  await tab(page, 'Alfred').click()
+  await expect(page).toHaveURL(/#\/alfred$/)
   await expect(highlight(page)).toHaveAttribute('data-index', '4')
 })
 
 test('press and slide: the highlight follows the pointer and the release tab is selected', async ({ page }) => {
   await page.goto('./')
   const start = await center(tab(page, 'Home'))
-  const library = await center(tab(page, 'Library'))
-  const friends = await center(tab(page, 'Friends'))
+  const library = await center(tab(page, 'Nutrition'))
+  const progress = await center(tab(page, 'Progress'))
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   await page.mouse.move((start.x + library.x) / 2, start.y, { steps: 4 })
   const between = await highlight(page).boundingBox()
   if (!(await reduced(page))) {
-    // Following the finger: it sits between Workouts and Library, not snapped to one tab.
+    // Following the finger: it sits between Workouts and Nutrition, not snapped to one tab.
     const middle = between.x + between.width / 2
     expect(middle).toBeGreaterThan(start.x + 10)
     expect(middle).toBeLessThan(library.x - 10)
@@ -91,23 +90,23 @@ test('press and slide: the highlight follows the pointer and the release tab is 
   await expect(tablist(page)).toHaveAttribute('data-dragging', 'true')
   // Nothing is selected until release.
   await expect(tab(page, 'Home')).toHaveAttribute('aria-selected', 'true')
-  await expect(page).not.toHaveURL(/#\/library/)
-  await page.mouse.move(friends.x, friends.y, { steps: 6 })
+  await expect(page).not.toHaveURL(/#\/nutrition/)
+  await page.mouse.move(progress.x, progress.y, { steps: 6 })
   await expect(highlight(page)).toHaveAttribute('data-index', '3')
   await page.mouse.up()
-  await expect(page).toHaveURL(/#\/friends$/)
-  await expect(tab(page, 'Friends')).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/#\/progress$/)
+  await expect(tab(page, 'Progress')).toHaveAttribute('aria-selected', 'true')
   await expect(tablist(page)).not.toHaveAttribute('data-dragging', 'true')
   await expect(highlight(page)).toHaveAttribute('data-index', '3')
-  await expect(page.getByRole('heading', { name: 'Friends', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
 })
 
 test('sliding past the ends clamps, and sliding back left selects an earlier tab', async ({ page }) => {
-  await page.goto('./#/friends')
-  const you = await center(tab(page, 'You'))
+  await page.goto('./#/progress')
+  const you = await center(tab(page, 'Alfred'))
   const home = await center(tab(page, 'Home'))
-  const friends = await center(tab(page, 'Friends'))
-  await page.mouse.move(friends.x, friends.y)
+  const progress = await center(tab(page, 'Progress'))
+  await page.mouse.move(progress.x, progress.y)
   await page.mouse.down()
   await page.mouse.move(you.box.x + you.box.width + 30, you.y, { steps: 5 })
   await expect(highlight(page)).toHaveAttribute('data-index', '4')
@@ -121,7 +120,7 @@ test('sliding past the ends clamps, and sliding back left selects an earlier tab
 test('releasing far above the bar cancels the slide', async ({ page }) => {
   await page.goto('./')
   const start = await center(tab(page, 'Home'))
-  const library = await center(tab(page, 'Library'))
+  const library = await center(tab(page, 'Nutrition'))
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   await page.mouse.move(library.x, library.y, { steps: 4 })
@@ -129,7 +128,7 @@ test('releasing far above the bar cancels the slide', async ({ page }) => {
   await page.mouse.up()
   await expect(tab(page, 'Home')).toHaveAttribute('aria-selected', 'true')
   await expect(highlight(page)).toHaveAttribute('data-index', '0')
-  await expect(page).not.toHaveURL(/#\/library/)
+  await expect(page).not.toHaveURL(/#\/nutrition/)
 })
 
 test('Reduce Motion: the highlight jumps from tab to tab with no slide', async ({ page }) => {
@@ -161,35 +160,35 @@ test('keyboard: arrows and Home/End move focus, Enter or Space selects', async (
   await page.goto('./')
   await tab(page, 'Home').focus()
   await expect(tab(page, 'Home')).toHaveAttribute('tabindex', '0')
-  await expect(tab(page, 'Library')).toHaveAttribute('tabindex', '-1')
+  await expect(tab(page, 'Nutrition')).toHaveAttribute('tabindex', '-1')
   await page.keyboard.press('ArrowRight')
   await expect(tab(page, 'Workouts')).toBeFocused()
   await expect(page).not.toHaveURL(/workouts/)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(tab(page, 'Friends')).toBeFocused()
+  await expect(tab(page, 'Progress')).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/#\/friends$/)
-  await expect(tab(page, 'Friends')).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/#\/progress$/)
+  await expect(tab(page, 'Progress')).toHaveAttribute('aria-selected', 'true')
   // After a keyboard selection focus moves to the new screen's heading; wait for it before refocusing the bar.
   await expect(page.locator('main h1')).toBeFocused()
-  await tab(page, 'Friends').focus()
+  await tab(page, 'Progress').focus()
   await page.keyboard.press('End')
-  await expect(tab(page, 'You')).toBeFocused()
+  await expect(tab(page, 'Alfred')).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(tab(page, 'Home')).toBeFocused()
   await page.keyboard.press('ArrowLeft')
-  await expect(tab(page, 'You')).toBeFocused()
+  await expect(tab(page, 'Alfred')).toBeFocused()
   await page.keyboard.press('Space')
-  await expect(page).toHaveURL(/#\/settings$/)
+  await expect(page).toHaveURL(/#\/alfred$/)
   await expect(page.locator('main h1')).toBeFocused()
-  await tab(page, 'You').focus()
+  await tab(page, 'Alfred').focus()
   await page.keyboard.press('Home')
   await expect(tab(page, 'Home')).toBeFocused()
 })
 
 test('nothing is hidden behind the bar on any tab', async ({ page }) => {
-  for (const route of ['', 'workouts', 'library', 'friends', 'settings']) {
+  for (const route of ['', 'workouts', 'nutrition', 'progress', 'alfred']) {
     await page.goto('./#/' + route)
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const footer = page.locator('.mode-line')
@@ -225,7 +224,8 @@ test('Friends: honest empty state, sample feed card, disabled reactions, no netw
     if (url.origin !== origin && url.protocol.startsWith('http')) outside.push(request.url())
   })
   await page.goto('./')
-  await tab(page, 'Friends').click()
+  await page.getByRole('link', { name: 'Profile and settings' }).click()
+  await page.getByRole('link', { name: 'Friends', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Friends', exact: true })).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Friends are coming when Atlas gets accounts' })).toBeVisible()
   const card = page.getByRole('article')
@@ -272,8 +272,8 @@ test('a real touch slide selects the tab under the finger (Chromium touch events
   await page.goto('./')
   const cdp = await page.context().newCDPSession(page)
   const start = await center(tab(page, 'Home'))
-  const library = await center(tab(page, 'Library'))
-  const you = await center(tab(page, 'You'))
+  const library = await center(tab(page, 'Nutrition'))
+  const you = await center(tab(page, 'Alfred'))
   const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point.x, y: point.y }] : [] })
   await touch('touchStart', start)
   await touch('touchMove', { x: (start.x + library.x) / 2, y: start.y })
@@ -282,8 +282,8 @@ test('a real touch slide selects the tab under the finger (Chromium touch events
   await expect(tab(page, 'Home')).toHaveAttribute('aria-selected', 'true')
   await touch('touchMove', you)
   await touch('touchEnd')
-  await expect(page).toHaveURL(/#\/settings$/)
-  await expect(tab(page, 'You')).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/#\/alfred$/)
+  await expect(tab(page, 'Alfred')).toHaveAttribute('aria-selected', 'true')
   // A plain tap still works.
   await touch('touchStart', start)
   await touch('touchEnd')
@@ -294,7 +294,7 @@ test('a real touch slide selects the tab under the finger (Chromium touch events
 test('the visible name is Atlas™ and Home Screen labels stay Atlas', async ({ page }) => {
   await page.goto('./')
   await expect(page).toHaveTitle('Atlas™')
-  await expect(page.getByRole('link', { name: 'Atlas™ Home' })).toHaveText('Atlas™')
+  await expect(page.getByRole('link', { name: 'Atlas™ Home' }).locator('img')).toHaveAttribute('src', /ridgeline-mark\.png$/)
   const meta = await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')
   expect(meta).toBe('Atlas')
   const manifest = await page.evaluate(async () => {

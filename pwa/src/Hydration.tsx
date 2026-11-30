@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { formatDate, type DayLog } from './data'
 import { barPercent } from './nutrition/diary'
 import { fromWaterMl, mlPerGallon, toWaterMl, waterLabel, type HydrationSettings, type HydrationSummary, type WaterUnit } from './nutrition/hydration'
-import { SectionTitle } from './scene'
+import { Icon, Ring, SectionTitle } from './scene'
 
 export function HydrationPanel({ hydration, open, settings }: {
   hydration: HydrationSummary; open: () => void; settings: () => void
@@ -10,11 +10,10 @@ export function HydrationPanel({ hydration, open, settings }: {
   const { totalMl, targetMl, unit, estimated } = hydration
   return <section className="panel hydration" aria-label="Hydration">
     <SectionTitle title="Hydration" />
-    <dl className="energy-grid">
-      <div><dt>Water logged</dt><dd>{waterLabel(totalMl, unit)}</dd></div>
-      <div><dt>{estimated ? 'Estimated target' : 'Target'}</dt><dd>{targetMl ? waterLabel(targetMl, unit) : 'Not set'}</dd></div>
-    </dl>
-    <span className="bar" data-empty={!targetMl || undefined} aria-hidden="true"><span style={{ width: barPercent(totalMl, targetMl) + '%' }} /></span>
+    <div className="hydration-summary"><div>
+      <p className="water-total">{waterLabel(totalMl, unit)}</p>
+      <p className="form-note">{estimated ? 'Estimated target' : 'Target'} · {targetMl ? waterLabel(targetMl, unit) : 'Not set'}</p>
+    </div><Ring size={54} stroke={4} value={barPercent(totalMl, targetMl)}><Icon name="water" size={18} /></Ring></div>
     {targetMl ? <p className="form-note">{Math.round(totalMl / targetMl * 100)}% of target{estimated ? ' · Based on body weight' : ''}</p> : null}
     <div className="nutrition-actions">
       <button className="secondary" onClick={open}>Log water</button>
@@ -30,7 +29,7 @@ export function WaterLog({ day, log, hydration, add, remove }: {
   const [amount, setAmount] = useState('')
   const [removeEntry, setRemoveEntry] = useState<{ id?: string }>()
   const [busy, setBusy] = useState(false)
-  const { unit, totalMl } = hydration
+  const { unit, totalMl, targetMl } = hydration
   const units = unit === 'ml' ? 'mL' : 'fl oz'
   const entries = log.waterEntries ?? []
 
@@ -44,7 +43,19 @@ export function WaterLog({ day, log, hydration, add, remove }: {
   }
 
   return <div className="nutrition-sheet-stack">
-    <p className="sheet-copy">{formatDate(day)} · {waterLabel(totalMl, unit)} logged</p>
+    <p className="sheet-copy">{formatDate(day)}</p>
+    <div className="hydration-hero"><Ring size={162} stroke={7} value={barPercent(totalMl, targetMl)}>
+      <strong>{waterLabel(totalMl, unit)}</strong><small>Logged this day</small>
+    </Ring></div>
+    <div className="nutrition-actions" aria-label="Quick add water">
+      {(unit === 'ml' ? [250, 500] : [8, 12]).map(value => (
+        <button className="secondary" key={value} disabled={busy} onClick={async () => {
+          if (busy) return
+          setBusy(true)
+          try { await add(toWaterMl(value, unit)) } finally { setBusy(false) }
+        }}>+{value} {units}</button>
+      ))}
+    </div>
     <form onSubmit={save}>
       <label>Amount ({units})
         <input type="number" inputMode="decimal" min={.01} max={Math.floor(fromWaterMl(100_000, unit))}

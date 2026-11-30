@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { Alfred } from './alfred'
 import { BarcodeScanner } from './BarcodeScanner'
+import { FoodPhoto } from './FoodPhoto'
 import { CopyDiary } from './CopyDiary'
 import { HydrationSettingsForm, WaterLog } from './Hydration'
 import { SavedFoods } from './SavedFoods'
@@ -16,6 +17,7 @@ import { Anatomy } from './Anatomy'
 import { actionHref, anatomyReturnHref, libraryReturnHref } from './anatomy/reference'
 import { muscleLabels, type Muscle } from './exercises/types'
 import { ExerciseLibrary } from './ExerciseLibrary'
+import { ProgressPanels } from './ProgressPanels'
 import { JointActionCoverage, JointActionSets } from './JointActionCoverage'
 import { getJointActionCoverage, jointActionLabels, type JointAction } from './jointActions'
 import { JournalBackup } from './JournalBackup'
@@ -106,7 +108,7 @@ export function App() {
     const from = previousRoute.current
     previousRoute.current = route
     const returnToNutrition = current === 'nutrition' && from.startsWith('nutrition/learn')
-    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts', 'settings', 'friends'].includes(current))) {
+    if (from !== route && (learning || returnToNutrition || ['anatomy', 'library', 'training', 'workouts', 'settings', 'friends', 'nutrition', 'progress', 'alfred'].includes(current))) {
       mainRef.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     }
   }, [current, learning, route])
@@ -311,7 +313,7 @@ export function App() {
       return
     }
 
-    const planned = demo ? undefined : plan ?? nextPlannedWorkout(settings, draftDay)
+    const planned = plan ?? (demo ? undefined : nextPlannedWorkout(settings, draftDay))
     const exercises = exercise ? [exercise] : planned?.exercises.length ? planned.exercises : [demo ? 'Lat pulldown' : '']
     const draft: DraftWorkout = {
       id: uid(),
@@ -487,7 +489,7 @@ export function App() {
       case 'meals': return {title:'Meals',content:<><p className="sheet-copy">{formatDate(day)}</p><button className="primary" onClick={()=>action('meal')}><Icon name="plus" size={17}/>Log Meal</button><div className="sheet-list">{meals.length?meals.map(item=><Row key={item.id} icon="nutrition" label={item.name} arrow onClick={()=>openMeal(item)}/>):<p>No meals logged for this day.</p>}</div></>}
       case 'meal': return {title:meal?'Edit Meal':'Log Meal',content:<MealForm day={day} meal={meal} slot={slot} onSave={async entry=>{if(await saveMeal(entry))close()}}/>}
       case 'saved-foods': return { title: 'Saved foods and recipes', content: (
-        <SavedFoods foods={journal.foods ?? []} recipes={journal.recipes ?? []} day={selectedDay}
+        <SavedFoods foods={journal.foods ?? []} recipes={journal.recipes ?? []} day={selectedDay} scan={() => action('barcode')}
           log={async entry => { const saved = await saveMeal(entry); if (saved) close(); return saved }}
           saveFood={food => saveJournal(latest => ({ foods: saveEntry(latest.foods ?? [], food) }), 'Food saved')}
           saveRecipe={recipe => saveJournal(latest => ({ recipes: saveEntry(latest.recipes ?? [], recipe) }), 'Recipe saved')}
@@ -519,7 +521,22 @@ export function App() {
           return saved
         }} />
       )}
-      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)} · {slotLabels[slotOf(meal!)]}{meal!.source==='barcode'?' · Scanned product':''}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).filter(key=>meal![key]!==undefined).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(meal![key]!)}/>)}{microDefs.filter(item=>meal!.micros?.[item.key]!==undefined).map(item=><Row key={item.key} icon="nutrition" label={item.label} end={fmt(meal!.micros![item.key]!)+' '+item.unit}/>)}</div><button className="primary" onClick={()=>setModal({kind:'meal',meal})}>Edit Meal</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-meal',meal})}>Delete Meal</button></>}
+      case 'meal-detail': return {title:meal!.name,content:<><p className="sheet-copy">{formatDate(meal!.day)} · {slotLabels[slotOf(meal!)]}{meal!.source==='barcode'?' · Added by community (Open Food Facts)':''}</p>
+        <FoodPhoto photo={meal!.photo} onChange={async photo => {
+          const id = meal!.id
+          const saved = await saveJournal(latest => ({
+            meals: latest.meals.map(item => {
+              if (item.id !== id) return item
+              const next = { ...item }
+              if (photo) next.photo = photo
+              else delete next.photo
+              return next
+            }),
+          }), photo ? 'Photo added' : 'Photo removed')
+          if (saved) setModal(current => current?.kind === 'meal-detail' && current.meal?.id === id
+            ? { ...current, meal: { ...current.meal, photo } } : current)
+        }} />
+        <div className="sheet-list">{(['calories','protein','carbs','fat'] as const).filter(key=>meal![key]!==undefined).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(meal![key]!)}/>)}{microDefs.filter(item=>meal!.micros?.[item.key]!==undefined).map(item=><Row key={item.key} icon="nutrition" label={item.label} end={fmt(meal!.micros![item.key]!)+' '+item.unit}/>)}</div><button className="primary" onClick={()=>setModal({kind:'meal',meal})}>Edit Meal</button><button className="secondary danger" onClick={()=>setModal({kind:'delete-meal',meal})}>Delete Meal</button></>}
       case 'delete-meal': return {title:'Delete meal?',content:<Confirm text={'Remove '+meal!.name+' from this day’s meals?'} cancel={()=>openMeal(meal!)} onConfirm={async ()=>{if(await saveJournal(latest=>({meals:removeEntry(latest.meals,meal!.id)}),'Meal deleted'))close()}}/>}
       case 'totals': return {title:'Nutrition Totals',content:<><p className="sheet-copy">{formatDate(day)}</p><div className="sheet-list">{(['calories','protein','carbs','fat'] as const).map(key=><Row key={key} icon={key} label={goalLabels[key]} end={fmt(totals[key])}/>)}</div></>}
       case 'session': {
@@ -577,7 +594,7 @@ export function App() {
           <p className="sheet-copy">{formatDate(workout!.day)}</p>
           <div className="sheet-list">{workout!.sets.map(set => (
             <Row key={set.id} icon="workouts" label={set.exercise}
-              description={detailed && set.rir !== undefined ? `${set.rir} reps left` : undefined}
+              description={detailed ? [set.rir !== undefined ? `${set.rir} reps left` : '', set.tempo ? `Tempo ${set.tempo}` : ''].filter(Boolean).join(' · ') || undefined : undefined}
               end={<>{set.reps} reps · {fmt(set.weight)} lb{records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}</>} />
           ))}</div>
           <button className="primary" onClick={() => setModal({ kind: 'workout', workout })}>Edit Workout</button>
@@ -618,6 +635,26 @@ export function App() {
         : <TargetsForm body={state.body} overrides={state.targetOverrides} onSave={async (body,overrides)=>{
           if(await persist(latest=>{const next={...latest};if(body)next.body=body;else delete next.body;if(overrides)next.targetOverrides=overrides;else delete next.targetOverrides;return next},'Targets saved'))close()
         }}/>}
+      case 'weight': return { title: 'Log measurement', content: (
+        <form onSubmit={async event => {
+          event.preventDefault()
+          const kg = Number(new FormData(event.currentTarget).get('weight'))
+          if (kg <= 0 || kg > 500 || !Number.isFinite(kg)) return
+          if (await saveJournal(latest => ({ weightHistory: { ...latest.weightHistory, [selectedDay]: kg } }), 'Measurement saved')) close()
+        }}>
+          <p className="sheet-copy">{formatDate(selectedDay)}</p>
+          <label>Weight (kg)<input name="weight" type="number" inputMode="decimal" defaultValue={journal.weightHistory?.[selectedDay]}
+            min=".1" max="500" step="any" required /></label>
+          <button className="primary">Save measurement</button>
+          {journal.weightHistory?.[selectedDay] !== undefined && <button className="secondary" type="button" onClick={async () => {
+            if (await saveJournal(latest => {
+              const weightHistory = { ...latest.weightHistory }
+              delete weightHistory[selectedDay]
+              return { weightHistory }
+            }, 'Measurement removed')) close()
+          }}>Remove measurement</button>}
+        </form>
+      ) }
       case 'goals': return { title: 'Edit Goals', content: (
         <GoalForm goals={rawGoals} demo={state.demo} hydration={hydration} onSave={async (goals, waterTargetMl) => {
           const goalKey = state.demo ? 'sampleGoals' : 'goals'
@@ -674,11 +711,11 @@ export function App() {
     </header>
     <motion.main id="screen" ref={mainRef} data-screen={route}
       animate={route || 'home'}
-      variants={{ [route || 'home']: { opacity: [0.92, 1], y: reducedMotion ? 0 : [4, 0] } }}
+      variants={{ [route || 'home']: reducedMotion ? { opacity: 1, y: 0 } : { opacity: [0.92, 1], y: [4, 0] } }}
       transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 31 }}>
       {current==='' && <Home {...dashboard} hydration={hydration} empty={!hasEntries(journal)} history={journal.workouts} detailed={detailed} plan={nextPlan} plannedDays={state.demo ? [] : settings.days} workoutDone={workoutHistory.some(item=>item.day===day)} session={sessionCard} go={go} action={action}/>}
       {current==='nutrition' && !learning && <Nutrition {...dashboard} meals={meals} go={go} openMeals={()=>action('meals')} openMeal={openMeal} openTotals={()=>action('totals')} openScanner={()=>action('barcode')} targets={targets} burned={log.burned} openTargets={()=>action('targets')} addToSlot={slot=>setModal({kind:'meal',slot})}
-        hydration={hydration} openWater={()=>action('water')} openHydrationSettings={()=>action('hydration-settings')} openSavedFoods={()=>action('saved-foods')} openCopy={()=>action('copy-diary')}/>}
+        hydration={hydration} openWater={()=>action('water')} openHydrationSettings={()=>action('hydration-settings')} openSavedFoods={()=>action('saved-foods')} openCopy={()=>action('copy-diary')} detailed={detailed} removeMeal={meal=>setModal({kind:'delete-meal',meal})}/>}
       {current==='steps' && <Steps {...dashboard} go={go} action={action} info={info}/>}
       {current==='calories' && <Calories {...dashboard} go={go} info={info}/>}
       {current==='settings' && <InterfaceSettingsScreen settings={settings} save={saveSettings}
@@ -699,9 +736,20 @@ export function App() {
           <Row icon="activity" label="Anatomy" arrow href="#/anatomy"/>
           <Row icon="workouts" label="Training" arrow href="#/training"/>
         </section>
+        <section className="panel list"><SectionTitle title="Routines" />
+          {plannedWeek(settings).length ? plannedWeek(settings).map(plan => (
+            <Row key={plan.day} icon="calendar" label={plan.name} description={plan.exercises.join(' · ')}
+              arrow onClick={() => startOrResume({ plan })} />
+          )) : <Row icon="workouts" label="Browse training splits" description="Choose a routine for the days you train."
+            arrow href="#/training/splits" />}
+        </section>
         <section className="panel list"><SectionTitle title="Workout History"/>{workoutHistory.length?workoutHistory.map(workout=><Row key={workout.id} icon="workouts" label={workout.name} description={formatDate(workout.day)} end={workout.sets.length+' set'+(workout.sets.length===1?'':'s')} arrow onClick={()=>openWorkout(workout)}/>):<p className="empty">Your saved workouts will appear here.</p>}</section>
       </div>}
-      {current==='progress' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1>Progress</h1></div>
+      {current==='progress' && <div className="screen connecting"><div className="screen-heading"><p>{formatDate(day)}</p><h1 tabIndex={-1}>Progress</h1></div>
+        <Calendar day={day} change={setPickedDay} />
+        <ProgressPanels workouts={journal.workouts} day={day} weights={journal.weightHistory}
+          trackWeight={() => action('weight')} coverage={coverage && <JointActionCoverage coverage={coverage}
+            onOpen={movement => setModal({ kind: 'joint-action', movement })} />} />
         <section className="panel list"><SectionTitle title="Daily Summary"/>
           <Row icon="steps" label="Steps" end={log.steps===undefined?'—':fmt(log.steps)} arrow onClick={()=>go('steps')}/>
           <Row icon="nutrition" label="Meals logged" end={meals.length} arrow onClick={()=>go('nutrition')}/>
@@ -709,16 +757,10 @@ export function App() {
           <Row icon="sleep" label="Sleep" end={log.sleep===undefined?'—':fmt(log.sleep)+' hr'} arrow onClick={()=>action('sleep')}/>
           <Row icon="water" label="Hydration" end={hydration.hasEntries ? waterLabel(hydration.totalMl, hydration.unit) : '—'} arrow onClick={()=>action('water')}/>
         </section>
-        {coverage && (
-          <JointActionCoverage
-            coverage={coverage}
-            onOpen={movement => setModal({ kind: 'joint-action', movement })}
-          />
-        )}
         <section className="panel list"><SectionTitle title="Daily History"/>{[...new Set([...Object.keys(journal.days).filter(key=>Object.values(journal.days[key]).some(value=>value!==undefined)),...journal.meals.map(item=>item.day),...workoutHistory.map(item=>item.day)])].sort().reverse().map(key=><Row key={key} icon="calendar" label={formatDate(key)} end={key===day?'Selected':undefined} arrow onClick={()=>setPickedDay(key)}/>)}{!Object.keys(journal.days).length&&!journal.meals.length&&!workoutHistory.length&&<p className="empty">Log an entry to see it here.</p>}</section>
       </div>}
-      <ExerciseLibrary active={current === 'library'} exercisePath={section} detailed={detailed} addToWorkout={addExercise} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack} />
-      {current==='anatomy' && <Anatomy key={anatomyGroup} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack} libraryBack={libraryBack}/>}
+      <ExerciseLibrary active={current === 'library'} exercisePath={section} detailed={detailed} addToWorkout={addExercise} history={workoutHistory} demo={state.demo} anatomyBack={anatomyReturnHref(params.get('from'))} trainingBack={trainingBack} />
+      <Anatomy active={current === 'anatomy'} tab={section} id={entry} initialGroup={anatomyGroup} trainingBack={trainingBack} libraryBack={libraryBack}/>
       <NutritionLearn active={learning} id={entry} />
       <Training
         active={current === 'training'}

@@ -11,12 +11,13 @@ export type Totals = Record<Nutrient, number>
 export type Goals = Totals & {steps: number; sleep: number; water: number}
 // 2.5 adds optional slot, micros and source. Older entries have none and still load unchanged.
 export type Meal = Partial<Totals> & {id: string; day: string; name: string; photo?: string; slot?: MealSlot; micros?: Micros; source?: 'barcode'}
-export type SetRecord = {id: string; exercise: string; reps: number; weight: number; rir?: number}
+export type SetRecord = {id: string; exercise: string; reps: number; weight: number; rir?: number; tempo?: string}
 export type Workout = {id: string; day: string; name: string; sets: SetRecord[]}
 export type DayLog = {steps?: number; sleep?: number; water?: number; burned?: number; waterEntries?: WaterEntry[]}
 export type Chat = {id: string; prompt: string; response: string; time: string}
 export type Journal = {
   meals: Meal[]; workouts: Workout[]; days: Record<string, DayLog>; chats: Chat[]
+  weightHistory?: Record<string, number>
   foods?: Food[]; recipes?: Recipe[]; hydration?: HydrationSettings
 }
 export type Profile = {name: string; handle: string; bio: string; photo?: string}

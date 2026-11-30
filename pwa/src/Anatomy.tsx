@@ -119,9 +119,10 @@ function ActionDetail({ action, trainingBack, libraryBack }: {
   )
 }
 
-export function Anatomy({ tab, id, initialGroup, trainingBack, libraryBack }: {
+export function Anatomy({ active, tab, id, initialGroup, trainingBack, libraryBack }: {
   tab: string
   id: string
+  active: boolean
   initialGroup: Muscle | ''
   trainingBack?: string
   libraryBack?: string
@@ -129,11 +130,18 @@ export function Anatomy({ tab, id, initialGroup, trainingBack, libraryBack }: {
   const [muscleQuery, setMuscleQuery] = useState('')
   const [actionQuery, setActionQuery] = useState('')
   const [group, setGroup] = useState(initialGroup)
+  const [lastGroup, setLastGroup] = useState(initialGroup)
+  if (active && lastGroup !== initialGroup) {
+    setLastGroup(initialGroup)
+    setGroup(initialGroup)
+  }
   const [region, setRegion] = useState<Region | ''>('')
   const [joint, setJoint] = useState('')
   const showingActions = tab === 'actions'
   const muscle = tab === 'muscles' ? muscleById(id) : undefined
   const action = showingActions ? actionById(id) : undefined
+
+  if (!active) return null
 
   return (
     <div className="screen connecting exercise-library">

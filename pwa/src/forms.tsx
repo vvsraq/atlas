@@ -3,13 +3,14 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { nutrients, uid, type Goals, type Meal, type Profile, type Workout } from './data'
 import { equipmentLabels } from './exercises/catalog'
-import { suggestExercises } from './exercises/query'
+import { MuscleDiagram } from './MuscleDiagram'
+import { exerciseByName, suggestExercises } from './exercises/query'
 import { Icon } from './scene'
 import { fromWaterMl, toWaterMl, type HydrationSummary } from './nutrition/hydration'
 import { mealSlots, slotForTime, slotLabels, slotOf, type MealSlot } from './nutrition/diary'
 import { microDefs, microGroups, type Micros } from './nutrition/micronutrients'
 import { activityLabels, activityLevels, calculateTargets, cmPerInch, goalChoices, goalLabels as bodyGoalLabels, lbPerKg, limits, macroKeys, sexLabels, sexes, validBody, type Activity, type BodyProfile, type GoalChoice, type Sex, type TargetOverrides, type UnitSystem } from './nutrition/targets'
-import { sameDraft, validDraftSet, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
+import { sameDraft, validDraftSet, validTempo, validateFinishedWorkout, type DraftSet, type DraftWorkout } from './session'
 
 export function Sheet({title,close,children}:{title:string;close:()=>void;children:ReactNode}) {
   const dialog=useRef<HTMLDialogElement>(null)
@@ -22,7 +23,9 @@ export function Sheet({title,close,children}:{title:string;close:()=>void;childr
   return <motion.dialog ref={dialog} className="sheet"
     initial={reduced ? false : { y: 28, opacity: 0.82 }} animate={{ y: 0, opacity: 1 }}
     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 270, damping: 30 }} aria-labelledby="sheet-title" onCancel={event=>{event.preventDefault();close()}} onClick={event=>{if(event.target===event.currentTarget)close()}}>
-    <div className="sheet-body"><span className="sheet-grabber" aria-hidden="true" /><header><h2 id="sheet-title">{title}</h2><button aria-label="Close" className="icon-button" onClick={close}><Icon name="x" size={19}/></button></header>{children}</div>
+    <div className="sheet-body"><motion.button className="sheet-grabber" type="button" aria-label="Dismiss sheet" drag="y"
+      dragConstraints={{ top: 0, bottom: 24 }} dragSnapToOrigin onClick={close}
+      onDragEnd={(_, { offset, velocity }) => { if (offset.y > 46 || velocity.y > 500) close() }} /><header><h2 id="sheet-title">{title}</h2><button aria-label="Close" className="icon-button" onClick={close}><Icon name="x" size={19}/></button></header>{children}</div>
   </motion.dialog>
 }
 
@@ -183,6 +186,21 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
   const [id]=useState(()=>workout?.id??uid())
   const latest=useRef({name,sets})
   const [savedSet, setSavedSet] = useState<string>()
+  const [restEnd, setRestEnd] = useState(0)
+  const [rest, setRest] = useState(0)
+  function startRest() {
+    setRest(90)
+    setRestEnd(Date.now() + 90_000)
+  }
+  useEffect(() => {
+    if (!restEnd) return
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))
+      setRest(remaining)
+      if (!remaining) window.clearInterval(timer)
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [restEnd])
   const [echo,setEcho]=useState<DraftWorkout>(()=>({id,day:workout?.day??day,name,sets}))
   if(onDraft && workout && !sameDraft(asDraft(workout),echo)){
     const next=asDraft(workout)
@@ -209,6 +227,7 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
   }
   const acknowledgeSet = (setId: string) => {
     setSavedSet(setId)
+    startRest()
     if (typeof navigator.vibrate === 'function' &&
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       navigator.vibrate(10)
@@ -239,10 +258,17 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
     onSave?.(result.workout)
   }}>
     <label>Workout name<input name="name" value={name} onChange={event=>publish(event.target.value,latest.current.sets)} maxLength={100} required/></label>
-    {onDraft && <p className="form-note">Tap Done to complete a set in this draft. Finish workout adds it to history.</p>}
+    {onDraft && <div className="logger-rest">
+      <span><Icon name="activity" size={17} /> Rest timer</span>
+      <strong role="timer" aria-label="Rest remaining">{rest ? `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}` : '1:30'}</strong>
+      {rest ? <button className="secondary" type="button" onClick={() => { setRestEnd(0); setRest(0) }}>Skip rest</button>
+        : <button className="secondary" type="button" onClick={startRest}>Start rest</button>}
+    </div>}
+    {onDraft && !detailed && <p className="form-note">Tap Done after each set. Finish workout adds it to history.</p>}
     {sets.map((set,index)=>{
       const open=focusedSet===set.id
       const ideas=open?suggestExercises(set.exercise):[]
+      const exercise = exerciseByName(set.exercise)
       const ready = validDraftSet(set)
       const setState = set.done ? 'done' : set === nextSet ? 'current' : 'open'
       return <fieldset
@@ -253,9 +279,10 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
       <legend className="visually-hidden">Set {index+1}</legend>
       {onDraft && <span className="visually-hidden" role="status">{savedSet === set.id ? 'Set saved' : ''}</span>}
       {savedSet === set.id && <span className="set-saved-wash" aria-hidden="true" />}
-      <div onBlur={event => {
+      <div className="logger-exercise" onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocusedSet(null)
       }}>
+        {exercise && <MuscleDiagram compact primary={exercise.primary} secondary={exercise.secondary} frontDelts={exercise.name === 'Dumbbell bench press'} />}
         <label>Exercise
           <input name={set.id + '-exercise'} value={set.exercise} onFocus={() => setFocusedSet(set.id)}
             onChange={event => {
@@ -298,7 +325,12 @@ export function WorkoutForm({day,workout,demo,detailed,history,onSave,onFinish,o
             defaultValue={parseRir(String(set.rir ?? ''))}
             onChange={event => changeSet(set.id, { rir: parseRir(event.target.value) })} />
         </label>
-        <small className="form-note">Optional. Leave blank if unrecorded.</small>
+        <label>Tempo
+          <input name={set.id + '-tempo'} placeholder="3-1-1-0" maxLength={7} pattern="[0-9]-[0-9]-[0-9]-[0-9]"
+            defaultValue={set.tempo}
+            onChange={event => changeSet(set.id, { tempo: validTempo(event.target.value) ? event.target.value : undefined })} />
+        </label>
+        <small className="form-note">Optional. Tempo is lowering, pause, lifting, pause in seconds.</small>
         {records?.has(set.id) && <abbr className="pr-tag" title={prHint}>PR</abbr>}
       </div>}
       {sets.length>1 && <button type="button" className="text-button" onClick={() => {

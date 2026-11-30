@@ -11,6 +11,9 @@ import {
 import { exerciseByName, filterExercises } from './exercises/query.ts'
 import { jointActionLabels, type JointAction } from './jointActions.ts'
 import { splitHref, splitsUsingExercise } from './training/reference'
+import { LibraryThumbnail, MuscleDiagram, MuscleLegend } from './MuscleDiagram'
+import { FormMedia } from './FormMedia'
+import { formatDate, type Workout } from './data'
 import { Icon } from './scene'
 import { actionHref, exerciseHref, groupHref, muscleHref, musclesForExercise, withOrigin } from './anatomy/reference'
 
@@ -27,10 +30,12 @@ function resolveExercise(path: string) {
   }
 }
 
-export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBack, detailed, addToWorkout }: {
+export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBack, detailed, addToWorkout, history, demo }: {
   active: boolean
   exercisePath: string
   detailed: boolean
+  history: readonly Workout[]
+  demo: boolean
   addToWorkout: (exercise: string) => void
   anatomyBack?: string
   trainingBack?: string
@@ -56,6 +61,11 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
     const backLabel = trainingBack ? 'Back to Training' : anatomyBack ? 'Back to Anatomy' : 'Back to library'
     const note = categoryNotes[selected.equipment]
     const anatomyMuscles = musclesForExercise(selected)
+    const frontDelts = selected.name === 'Dumbbell bench press'
+    const previous = history.flatMap(workout => {
+      const sets = workout.sets.filter(set => exerciseByName(set.exercise)?.name === selected.name)
+      return sets.length ? [{ workout, sets }] : []
+    })
     return (
       <div className="screen connecting exercise-library">
         <div className="detail-title">
@@ -64,6 +74,10 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
           </a>
           <h1 tabIndex={-1}>{selected.name}</h1>
         </div>
+        <section className="panel muscle-hero" aria-label="Muscles worked">
+          <MuscleDiagram primary={selected.primary} secondary={selected.secondary} frontDelts={frontDelts} />
+          <MuscleLegend primary={selected.primary} secondary={selected.secondary} frontDelts={frontDelts} />
+        </section>
         <article key={selected.name} className="panel library-detail" aria-label={selected.name}>
           <dl className="library-facts">
             <div><dt>Primary muscles</dt><dd><MuscleGroups groups={selected.primary} origin={origin} /></dd></div>
@@ -73,7 +87,6 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
           <ol aria-label="How to">
             {selected.cues.map(cue => <li key={cue}>{cue}</li>)}
           </ol>
-          <button className="primary library-add" onClick={() => addToWorkout(selected.name)}>Add to workout</button>
           <details className="library-more">
             <summary>More details</summary>
             <h2>Secondary muscles</h2>
@@ -119,6 +132,16 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
             <p className="form-note">{libraryDisclaimer}</p>
           </details>
         </article>
+        <section className="panel list exercise-history" aria-label="Exercise history">
+          <h2>Exercise history</h2>
+          {previous.length ? previous.slice(0, 5).map(({ workout, sets }) => (
+            <p key={workout.id}><strong>{formatDate(workout.day)}</strong><span>{sets.map(set => `${set.weight} lb × ${set.reps}`).join(' · ')}</span></p>
+          )) : <p className="form-note">Finished sets for this exercise will appear here.</p>}
+        </section>
+        <FormMedia key={selected.name + String(demo)} exercise={selected.name} demo={demo} />
+        <div className="sticky-action">
+          <button className="primary library-add" onClick={() => addToWorkout(selected.name)}>Add to workout</button>
+        </div>
       </div>
     )
   }
@@ -195,8 +218,8 @@ export function ExerciseLibrary({ active, exercisePath, anatomyBack, trainingBac
       <section className="panel list" aria-label="Exercise results">
         <p className={matches.length ? 'form-note' : 'empty'} role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? 'exercise' : 'exercises'}` : 'No exercises match.'}</p>
         {matches.length ? matches.map(exercise => (
-          <a className="row" key={exercise.name} href={exerciseHref(exercise)}>
-            <i><Icon name="workouts" /></i>
+          <a className="row exercise-result" key={exercise.name} href={exerciseHref(exercise)}>
+            <LibraryThumbnail primary={exercise.primary} secondary={exercise.secondary} frontDelts={exercise.name === 'Dumbbell bench press'} />
             <span className="row-content">
               <span className="row-label">
                 {exercise.name}

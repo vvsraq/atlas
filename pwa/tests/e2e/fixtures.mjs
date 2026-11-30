@@ -3,7 +3,7 @@ import { test as base } from '@playwright/test'
 export function finishSetupForLegacyTests(context) {
   return context.addInitScript(() => {
     const key = 'atlas.os.interface.v1'
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, setupDone: true }))
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, setupDone: true, mode: 'Detailed' }))
   })
 }
 
@@ -24,6 +24,6 @@ export async function markDone(scope) {
   }
 }
 
-// 2.1: the five main sections are tabs in a floating bar. Journal shortcuts such as Nutrition stay links.
-export const tabNames = ['Home', 'Workouts', 'Library', 'Friends', 'You']
+// v3: top-level journal sections use the five fixed tabs.
+export const tabNames = ['Home', 'Workouts', 'Nutrition', 'Progress', 'Alfred']
 export const navRole = name => (tabNames.includes(name) ? 'tab' : 'link')

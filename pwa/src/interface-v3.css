@@ -228,3 +228,222 @@ main[data-screen] {
     padding-inline: 1px;
   }
 }
+
+.muscle-diagram {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.muscle-diagram > div {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  flex: 0 1 42%;
+  color: var(--muted);
+}
+
+.muscle-diagram svg {
+  display: block;
+  width: 100%;
+  max-height: 214px;
+}
+
+.diagram-body {
+  fill: var(--figure);
+  stroke: var(--figure-line);
+  stroke-width: .9;
+}
+
+.diagram-region {
+  fill: var(--figure);
+  stroke: var(--figure-seam);
+  stroke-width: .8;
+  stroke-linejoin: round;
+}
+
+.diagram-region[data-emphasis="primary"] { fill: var(--muscle-primary); }
+.diagram-region[data-emphasis="secondary"] { fill: var(--muscle-secondary); }
+
+.muscle-hero { padding: 12px; }
+
+.muscle-diagram.compact {
+  flex: 0 0 66px;
+  width: 66px;
+  height: 53px;
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--control-radius);
+  background: var(--raised);
+}
+
+.muscle-diagram.compact svg { height: 45px; }
+
+.muscle-legend {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.muscle-legend > div {
+  display: grid;
+  grid-template-columns: 94px 1fr;
+  gap: 6px;
+}
+
+.muscle-legend dt { display: flex; align-items: center; gap: 7px; }
+.muscle-legend dd { margin: 0; color: var(--muted); }
+.muscle-legend dt::before {
+  content: "";
+  width: 15px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--muscle-primary);
+}
+.muscle-legend div + div dt::before { background: var(--muscle-secondary); }
+.exercise-result { min-height: 70px; padding-block: 8px; }
+.exercise-history p { display: grid; gap: 4px; margin-top: 10px; }
+.form-media { display: grid; gap: 8px; }
+.form-media :is(img, video) { width: 100%; max-height: 240px; object-fit: contain; }
+.form-media:has(input:focus-visible) .media-label { outline: 2px solid var(--focus-ring); }
+.sticky-action { position: sticky; bottom: var(--nav-space); background: var(--canvas); padding: 6px 0; z-index: 1; }
+
+.logger-exercise {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.logger-exercise:has(.muscle-diagram) { grid-template-columns: 66px minmax(0, 1fr); }
+.logger-exercise .suggestion-list { grid-column: 1/-1; }
+
+.food-photo {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--card-radius);
+  background: var(--canvas);
+}
+
+.food-photo .media-label, .form-media .media-label { display: inline-flex; justify-content: center; align-items: center; }
+.food-photo:has(input:focus-visible) .media-label { outline: 2px solid var(--focus-ring); }
+.food-photo img { display: block; width: 100%; max-height: 176px; object-fit: cover; border-radius: var(--control-radius); }
+.food-photo small { color: var(--muted); font-size: 13px; }
+.food-search-row { display: flex; align-items: center; gap: 10px; }
+.food-search-row :is(.meal-placeholder, .food-thumbnail) { width: 54px; height: 49px; object-fit: cover; border-radius: var(--control-radius); }
+.food-search-row .meal-placeholder { display: grid; place-items: center; background: var(--raised); color: var(--muted); }
+.nutrition-details { padding: 12px; }
+.nutrition-details summary { min-height: var(--touch); cursor: pointer; }
+.nutrition-details > .panel { margin-top: 8px; }
+.level-label { color: var(--muted); font-weight: 500; margin-top: 3px; }
+.macro-bars .bar-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.macro-bars li { display: flex; align-items: center; flex-direction: column-reverse; gap: 6px; }
+.macro-bars .bar-line { display: grid; justify-items: center; gap: 2px; text-align: center; }
+.macro-bars .bar-line span { text-align: center; font-size: 12px; }
+.macro-bars .ring-content strong { font-size: 13px; }
+.swipe-row { position: relative; overflow: hidden; }
+.swipe-content { position: relative; background: var(--surface); touch-action: pan-y; }
+.swipe-delete { position: absolute; inset: 2px 0 2px auto; width: 81px; color: var(--ink); background: var(--raised); display: grid; align-content: center; justify-items: center; gap: 3px; font-size: 13px; border-radius: var(--control-radius); }
+
+.progress-panel { display: grid; gap: 8px; padding: 15px; }
+.progress-value { font-size: clamp(35px, 11vw, 48px); line-height: 1.12; }
+.trend { display: block; width: 100%; }
+.trend-labels, .progress-records { display: flex; justify-content: space-between; gap: 6px; }
+.trend-labels, .progress-records span { color: var(--muted); font-size: 13px; }
+.progress-records > div { display: grid; gap: 3px; width: 50%; }
+.progress-records > div + div { border-inline-start: 1px solid var(--line); padding-inline-start: 14px; }
+.progress-records strong { font-size: 26px; }
+.progress-panel .text-button { justify-self: start; }
+
+.home .training {
+  padding: 16px;
+}
+.home-metrics { grid-template-columns: 1.12fr .88fr; }
+.home-metrics .metric-large .metric-text strong { font-size: clamp(24px, 7vw, 35px); }
+.home .metric:not(.metric-large) { min-height: 74px; }
+.home .metric:not(.metric-large) .ring { width: 28px; height: 28px; }
+.home-journal .journal-example { border-color: var(--line); }
+.nutrition-hero { display: grid; gap: 8px; padding: 14px; }
+.hydration-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.water-total { font-size: 27px; }
+.hydration-hero { display: grid; place-items: center; margin-block: 4px 12px; }
+.hydration-hero .ring-content strong { font-size: 25px; }
+.hydration-hero .ring-content small { color: var(--muted); font-size: 13px; }
+.logger-rest {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.logger-rest strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.logger-rest .secondary { padding-inline: 10px; }
+
+.tabbar button { min-height: 64px; }
+.library-thumb { width: 66px; height: 53px; flex: 0 0 66px; }
+.screen-heading > h1 + p { margin-top: 4px; }
+.app[data-route="home"] .home .training .primary { width: 100%; }
+
+.sheet .sheet-grabber {
+  position: relative;
+  min-height: var(--touch);
+  width: 56px;
+  border-radius: 0;
+  touch-action: none;
+  margin: -22px auto -8px;
+  background: none;
+}
+.sheet-grabber::before {
+  content: "";
+  position: absolute;
+  inset: 50% 9px auto;
+  height: 4px;
+  border-radius: 6px;
+  background: var(--border);
+}
+.logger-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  padding-inline-start: 0;
+}
+.logger-details .form-note { grid-column: 1 / -1; }
+.logger-details label { max-width: none; }
+.diary .nutrition-actions { margin-top: 10px; }
+.simple-energy-link { justify-self: start; font-size: 14px; }
+
+.setup-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.setup-masthead .text-button { padding-inline: 8px; }
+.setup[data-step="0"] { min-height: calc(100dvh - var(--bottom-safe)); }
+.setup[data-step="0"] > .primary { margin-top: auto; }
+.setup-preferences { color: var(--muted); }
+.setup-preferences summary { min-height: var(--touch); padding-block: 12px; cursor: pointer; }
+
+.home-steps {
+  display: flex;
+  text-align: start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+}
+.home-steps > span { display: grid; gap: 5px; }
+.home-steps strong { font-size: clamp(32px, 10vw, 46px); line-height: 1; letter-spacing: -.05em; }
+.home-steps small, .home-water small { color: var(--muted); font-size: 15px; }
+.home-steps > span > span { color: var(--muted); font-size: 14px; }
+.home-steps .ring-content { color: var(--accent); }
+.home-water { display: grid; text-align: start; align-content: center; position: relative; gap: 4px; padding: 12px; }
+.home-water strong { font-size: 21px; padding-inline-end: 28px; }
+.home-water .ring { position: absolute; inset: 10px 8px auto auto; }
+.home-metrics .metric { min-height: 81px; }
+.diary-group + .diary-group { margin-top: 2px; }
+.diary-head { padding-inline: 4px; }
+.diary .meal { border: 0; min-height: 56px; padding: 5px 4px; }
+.diary-empty { padding-inline: 4px; }

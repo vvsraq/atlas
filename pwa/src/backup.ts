@@ -1,3 +1,5 @@
+import { validTempo } from './session.ts'
+import { isUserPhoto, validMealPhoto } from './nutrition/photos.ts'
 import { appName } from './brand.ts'
 import { isRir } from './workoutRecords.ts'
 import { nutrients, type State } from './data.ts'
@@ -52,7 +54,7 @@ const validMicros = (value: unknown, max = Infinity) => value === undefined ||
 const positive = (value: unknown, max: number) => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max
 const validFood = (food: Record<string, unknown>) => nonBlank(food.id) && nonBlank(food.name) &&
   nonBlank(food.serving) && nutrients.every(key => food[key] === undefined || boundedAmount(food[key], 100_000)) &&
-  validMicros(food.micros, 100_000)
+  validMicros(food.micros, 100_000) && (food.photo === undefined || isUserPhoto(food.photo))
 const validRecipe = (recipe: Record<string, unknown>) => nonBlank(recipe.name) && positive(recipe.yield, maxServings) &&
   Array.isArray(recipe.ingredients) && recipe.ingredients.length > 0 && recipe.ingredients.length <= maxIngredients &&
   recipe.ingredients.every(item => record(item) && record(item.food) && validFood(item.food) && positive(item.servings, maxServings)) &&
@@ -62,7 +64,7 @@ function journal(value: unknown) {
   if (!record(value) || !record(value.days)) return false
   const meals = items(value.meals, meal => (
     dayKey(meal.day) && nonBlank(meal.name) && nutrients.every(key => absentOrAmount(meal[key])) &&
-    (meal.photo === undefined || (typeof meal.photo === 'string' && ['breakfast.webp', 'lunch.webp', 'dinner.webp'].includes(meal.photo))) &&
+    validMealPhoto(meal.photo) &&
     (meal.slot === undefined || isSlot(meal.slot)) && (meal.source === undefined || meal.source === 'barcode') &&
     validMicros(meal.micros)
   ))
@@ -70,7 +72,7 @@ function journal(value: unknown) {
     dayKey(workout.day) && nonBlank(workout.name) && Array.isArray(workout.sets) &&
     workout.sets.length > 0 && items(workout.sets, set => (
       nonBlank(set.exercise) && typeof set.reps === 'number' && Number.isSafeInteger(set.reps) &&
-      set.reps > 0 && amount(set.weight) && (set.rir === undefined || isRir(set.rir))
+      set.reps > 0 && amount(set.weight) && (set.rir === undefined || isRir(set.rir)) && (set.tempo === undefined || validTempo(set.tempo))
     ))
   ))
   const days = Object.entries(value.days).every(([date, entry]) => (
@@ -80,6 +82,8 @@ function journal(value: unknown) {
   const chats = items(value.chats, chat => text(chat.prompt) && text(chat.response) && text(chat.time))
   const hydration = value.hydration
   return meals && workouts && days && chats &&
+    (value.weightHistory === undefined || record(value.weightHistory) &&
+      Object.entries(value.weightHistory).every(([day, weight]) => dayKey(day) && positive(weight, 500))) &&
     (value.foods === undefined || items(value.foods, validFood)) &&
     (value.recipes === undefined || items(value.recipes, validRecipe)) &&
     (hydration === undefined || record(hydration) && (hydration.unit === 'oz' || hydration.unit === 'ml') &&

@@ -8,11 +8,12 @@ import {
   IconHeart, IconShare2, IconUsers, IconHomeFilled, IconBowlFilled, IconCameraPlus, IconX, IconTrash, IconWeight,
 } from '@tabler/icons-react'
 import { type CSSProperties, type ReactNode } from 'react'
+import { AnimatedNumber } from './AnimatedNumber'
 import { motion, useReducedMotion } from 'motion/react'
 import { dateKey, dayDate, daysOfWeek, formatNumber, percent, type Goals, type Totals } from './data'
 
 const icons = {
-  search:IconSearch, home:IconHome, homeFilled:IconHomeFilled, workouts:IconBarbell, nutrition:IconBowlSpoon,
+  search:IconSearch, quoteChat:IconMessageCircle, home:IconHome, homeFilled:IconHomeFilled, workouts:IconBarbell, nutrition:IconBowlSpoon,
   nutritionFilled:IconBowlFilled, progress:IconChartBarPopular, alfred:IconMessageCircle,
   alfredFilled:IconMessageCircle, profile:IconUserFilled, bell:IconBell, settings:IconSettings,
   right:IconChevronRight, left:IconChevronLeft, play:IconPlayerPlayFilled,
@@ -97,6 +98,7 @@ export function SectionTitle({title,action,onClick,icon}:{title:string;action?:s
   return onClick ? <button type="button" className="section-title" onClick={onClick} aria-label={action ?? title}>{body}</button> : <h2 className="section-title">{body}</h2>
 }
 export function Row({icon,label,description,end,onClick,href,arrow=false}:{icon:Glyph;label:ReactNode;description?:string;end?:ReactNode;onClick?:()=>void;href?:string;arrow?:boolean}) {
+  const reduced = useReducedMotion()
   const body = <>
     <i><Icon name={icon}/></i>
     <span className="row-content">
@@ -105,12 +107,14 @@ export function Row({icon,label,description,end,onClick,href,arrow=false}:{icon:
       {arrow && <Icon name="right" size={15}/>}
     </span>
   </>
-  if (href) return <a className="row" href={href}>{body}</a>
-  return onClick ? <button type="button" className="row" onClick={onClick}>{body}</button> : <div className="row">{body}</div>
+  if (href) return <motion.a className="row" href={href} initial={reduced ? false : { opacity: .88 }} animate={{ opacity: 1 }} transition={{ duration: .13 }}>{body}</motion.a>
+  return onClick ? <motion.button type="button" className="row" onClick={onClick}
+    initial={reduced ? false : { opacity: .88 }} animate={{ opacity: 1 }} transition={{ duration: .13 }}>{body}</motion.button>
+    : <div className="row">{body}</div>
 }
 export function Metric({name,icon,value,target,unit='',onClick,large=false}:{name:string;icon:Glyph;value:number;target:number;unit?:string;onClick:()=>void;large?:boolean}) {
   return <button type="button" className={'panel metric '+(large?'metric-large':'')} onClick={onClick}>
-    <span className="metric-text"><small><Icon name={icon} size={large?16:14}/>{name}</small><strong>{formatNumber(value)}{unit && ' '+unit}</strong>{target>0 && <span>/ {formatNumber(target)}{unit && ' '+unit}</span>}</span>
+    <span className="metric-text"><small><Icon name={icon} size={large?16:14}/>{name}</small><strong><AnimatedNumber value={value} unit={unit ? ' ' + unit : ''} /></strong>{target>0 && <span>/ {formatNumber(target)}{unit && ' '+unit}</span>}</span>
     <Ring value={percent(value,target)} size={large?39:24} stroke={large?4:2.6} variant={large?'standard':'macro-ring'}/>
   </button>
 }

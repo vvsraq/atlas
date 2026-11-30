@@ -29,7 +29,7 @@ export function Alfred({ chats, prompt, setPrompt, send, chat, back, history, in
 
   return <div className="alfred screen wide">
     <header className="alfred-heading">
-      <div><h1>Alfred</h1><p className="form-note">{demo ? 'Demo chat' : 'On-device coach'}</p></div>
+      <div><h1 tabIndex={-1}>Alfred</h1><p className="form-note">{demo ? 'Demo chat' : 'On-device coach'}</p></div>
       {chat && <button className="text-button" onClick={back}>New chat</button>}
       <button className="icon-button" aria-label="Recent Chats" onClick={history}><Icon name="chat" /></button>
     </header>

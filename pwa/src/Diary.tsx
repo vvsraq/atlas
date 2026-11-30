@@ -1,5 +1,7 @@
 import { formatNumber as fmt, type Meal, type Totals } from './data'
-import { asset, Icon, SectionTitle } from './scene'
+import { FoodThumbnail } from './FoodPhoto'
+import { SwipeDelete } from './SwipeDelete'
+import { Icon, Ring, SectionTitle } from './scene'
 import { barPercent, energySummary, groupBySlot, slotLabels, type MealSlot } from './nutrition/diary'
 import { microDefs, microGroups, microTotals, type MicroKey } from './nutrition/micronutrients'
 import { type EffectiveTargets } from './nutrition/targets'
@@ -42,44 +44,47 @@ export function MacroBars({ totals, targets, open }: { totals: Totals; targets: 
         return <li key={key}>
           <div className="bar-line"><strong>{title}</strong>
             <span>{fmt(totals[key])} g{target !== undefined && <> / {fmt(target)} g · {barPercent(totals[key], target)}%</>}</span></div>
-          <Bar value={barPercent(totals[key], target)} empty={target === undefined} />
+          <Ring value={barPercent(totals[key], target)} size={58} stroke={4}>
+            <strong>{fmt(totals[key])} g</strong>
+          </Ring>
         </li>
       })}
     </ul>
   </section>
 }
 
-function MealRow({ meal, open }: { meal: Meal; open: (meal: Meal) => void }) {
+function MealRow({ meal, open, remove }: { meal: Meal; open: (meal: Meal) => void; remove: (meal: Meal) => void }) {
   const detail = macroRows.filter(({ key }) => meal[key] !== undefined)
     .map(({ key }) => (key === 'fat' ? 'F' : key[0].toUpperCase()) + ' ' + fmt(meal[key]!) + ' g').join(' • ')
-  return <button className="meal" onClick={() => open(meal)}>
-    {meal.photo ? <img src={asset(meal.photo)} alt="" /> : <span className="meal-placeholder"><Icon name={meal.source === 'barcode' ? 'camera' : 'nutrition'} size={23} /></span>}
+  return <SwipeDelete label={meal.name} remove={() => remove(meal)}>
+    <button className="meal" onClick={() => open(meal)}>
+    <FoodThumbnail photo={meal.photo} />
     <span className="meal-text"><strong>{meal.name}</strong>
       {meal.calories !== undefined && <span>{fmt(meal.calories)} kcal</span>}
       {detail && <small>{detail}</small>}
-      {meal.source === 'barcode' && <small>Scanned product</small>}</span>
+      {meal.source === 'barcode' && <small>Scanned product · Added by community</small>}</span>
     <Icon name="right" size={18} />
-  </button>
+  </button></SwipeDelete>
 }
 
-export function DiaryMeals({ meals, openMeals, openMeal, add, openSavedFoods, openCopy }: {
+export function DiaryMeals({ meals, openMeals, openMeal, add, openSavedFoods, openCopy, remove }: {
   meals: Meal[]; openMeals: () => void; openMeal: (meal: Meal) => void; add: (slot: MealSlot) => void
-  openSavedFoods: () => void; openCopy: () => void
+  openSavedFoods: () => void; openCopy: () => void; remove: (meal: Meal) => void
 }) {
   return <section className="panel list meals diary" aria-label="Diary">
     <SectionTitle title="Meals" onClick={openMeals} />
-    <div className="nutrition-actions">
-      <button className="secondary" onClick={openSavedFoods}>Saved foods</button>
-      <button className="secondary" onClick={openCopy}>Copy meals</button>
-    </div>
     {groupBySlot(meals).map(({ slot, meals: inSlot, totals }) => <div key={slot} className="diary-group" data-slot={slot}>
       <div className="diary-head">
         <h3>{slotLabels[slot]}</h3>
         <span>{inSlot.length ? fmt(totals.calories) + ' kcal' : ''}</span>
         <button className="text-button" onClick={() => add(slot)} aria-label={'Add to ' + slotLabels[slot]}><Icon name="plus" size={16} />Add</button>
       </div>
-      {inSlot.length ? inSlot.map(meal => <MealRow key={meal.id} meal={meal} open={openMeal} />) : <p className="diary-empty">Nothing logged.</p>}
+      {inSlot.length ? inSlot.map(meal => <MealRow key={meal.id} meal={meal} open={openMeal} remove={remove} />) : <p className="diary-empty">Nothing logged.</p>}
     </div>)}
+    <div className="nutrition-actions">
+      <button className="secondary" onClick={openSavedFoods}>Saved foods</button>
+      <button className="secondary" onClick={openCopy}>Copy meals</button>
+    </div>
   </section>
 }
 

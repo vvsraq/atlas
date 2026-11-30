@@ -146,7 +146,7 @@ for (const theme of ['light', 'dark']) {
 }
 
 const routes = {
-  '': 'Home', workouts: 'Workouts', library: 'Exercise Library', friends: 'Friends', settings: 'You',
+  '': 'Home', workouts: 'Workouts', library: 'Exercise Library', friends: 'Friends', settings: 'Settings',
   nutrition: 'Nutrition', progress: 'Progress', alfred: 'Alfred', steps: 'Steps',
   calories: 'Calories', profile: 'Profile',
 }
@@ -277,7 +277,7 @@ for (const width of [390, 320]) {
         if (font === 'wide') {
           await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", sans-serif !important }' })
         }
-        const headingNode = page.getByRole('heading', { level: 1, name: 'You', exact: true })
+        const headingNode = page.getByRole('heading', { level: 1, name: 'Settings', exact: true })
         const [heading] = await typography(headingNode)
         expect(heading.weight).toBeGreaterThanOrEqual(700)
         for (const name of ['Theme', 'Logging mode', 'Lifting experience']) {

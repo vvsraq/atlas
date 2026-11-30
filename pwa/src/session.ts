@@ -36,7 +36,7 @@ function mergeValue<T>(base: T, local: T, stored: T): T {
 }
 
 function sameSet(a: DraftSet, b: DraftSet) {
-  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight) && a.rir === b.rir && a.done === b.done
+  return a.exercise === b.exercise && a.reps === b.reps && Object.is(a.weight, b.weight) && a.rir === b.rir && a.tempo === b.tempo && a.done === b.done
 }
 
 function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T | null): T | null {
@@ -57,12 +57,14 @@ function mergeSet<T extends DraftSet>(base: T | null, local: T | null, stored: T
     reps: mergeValue(origin.reps, local.reps, stored.reps),
     weight: mergeValue(origin.weight, local.weight, stored.weight),
     rir: mergeValue(origin.rir, local.rir, stored.rir),
+    tempo: mergeValue(origin.tempo, local.tempo, stored.tempo),
     done: mergeValue(origin.done, local.done, stored.done),
   }
   // A completion from one tab cannot certify values edited in another tab.
   if (merged.done && ![local, stored].some(set => set.done && sameSet(set, merged))) merged.done = false
   if (merged.done === undefined) delete merged.done
   if (merged.rir === undefined) delete merged.rir
+  if (merged.tempo === undefined) delete merged.tempo
   return merged
 }
 
@@ -108,6 +110,10 @@ export function mergeSavedWorkout(base: Workout, local: Workout, stored: Workout
   }
 }
 
+export function validTempo(value: unknown): value is string {
+  return typeof value === 'string' && /^\d-\d-\d-\d$/.test(value)
+}
+
 export function validDraftSet({ exercise, reps, weight }: DraftSet) {
   return Boolean(exercise.trim()) && Number.isSafeInteger(reps) && reps > 0 && reps <= 1000 &&
     weight !== null && Number.isFinite(weight) && weight >= 0 && weight <= 10000
@@ -137,7 +143,7 @@ export function validateFinishedWorkout(draft: DraftWorkout): { workout: Workout
     if (weight === null || !Number.isFinite(weight) || weight < 0) {
       return { error: `Enter a weight of 0 or more for set ${number}.` }
     }
-    sets.push({ id, exercise, reps, weight, ...(isRir(set.rir) ? { rir: set.rir } : {}) })
+    sets.push({ id, exercise, reps, weight, ...(isRir(set.rir) ? { rir: set.rir } : {}), ...(validTempo(set.tempo) ? { tempo: set.tempo } : {}) })
   }
   return { workout: { id: draft.id, day: draft.day, name, sets } }
 }

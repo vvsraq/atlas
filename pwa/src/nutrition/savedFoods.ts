@@ -2,7 +2,7 @@ import { nutrients, type Totals } from '../data.ts'
 import { scaleMicros, microKeys, type Micros } from './micronutrients.ts'
 
 export type FoodValues = Partial<Totals> & { micros?: Micros }
-export type Food = FoodValues & { id: string; name: string; serving: string }
+export type Food = FoodValues & { id: string; name: string; serving: string; photo?: string }
 export type Ingredient = { food: Food; servings: number }
 export type Recipe = { id: string; name: string; yield: number; ingredients: Ingredient[] }
 

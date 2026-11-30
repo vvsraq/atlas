@@ -8,7 +8,7 @@ const workout = (id: string, day: string, sets: Workout['sets']): Workout => ({ 
 
 test('there are at most five tabs, in a fixed order, with unique routes', () => {
   assert.ok(tabs.length <= 5)
-  assert.deepEqual(tabs.map(item => item.label), ['Home', 'Workouts', 'Library', 'Friends', 'You'])
+  assert.deepEqual(tabs.map(item => item.label), ['Home', 'Workouts', 'Nutrition', 'Progress', 'Alfred'])
   assert.equal(new Set(tabs.map(item => item.route)).size, tabs.length)
 })
 
@@ -16,7 +16,7 @@ test('screens map to their tab', () => {
   assert.equal(tabForScreen('steps'), '')
   assert.equal(tabForScreen('training'), 'workouts')
   assert.equal(tabForScreen('anatomy'), 'workouts')
-  assert.equal(tabForScreen('profile'), 'settings')
+  assert.equal(tabForScreen('profile'), 'profile')
   assert.equal(tabForScreen('friends'), 'friends')
   assert.equal(tabForScreen('nutrition'), 'nutrition')
 })
